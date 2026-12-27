@@ -1,0 +1,26 @@
+# LOBO Tone Designer
+
+Plugin de color vintage (ruido, wobble, distorsión, digital, reverb y cinta). VST3 y Standalone, hecho con JUCE 8.
+
+Creado por Anderson El Lobo Álvarez.
+
+## Compilar en Windows
+Requiere Visual Studio 2022 (Desarrollo de escritorio con C++), CMake y Git.
+
+```powershell
+cmake -B build
+cmake --build build --config Release
+```
+
+El VST3 queda en `build/LoboToneDesigner_artefacts/Release/VST3/`. Cópialo a `C:\Program Files\Common Files\VST3`.
+
+GitHub Actions también lo compila en cada `push` (pestaña Actions, artefacto `LOBO-Tone-Designer-Windows`).
+
+## Uso
+- Clic en la placa de un módulo: controles extra.
+- Clic en el logo: Input, Output, Width y "Acerca de".
+- Doble clic en una perilla: valor por defecto.
+- Presets de usuario: `Documentos/LOBO Tone Designer/Presets`.
+
+## Licencias
+JUCE se usa bajo AGPLv3 o licencia comercial. Las fuentes Oswald y Share Tech Mono son SIL OFL.

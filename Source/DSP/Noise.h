@@ -1,0 +1,83 @@
+#pragma once
+#include "Common.h"
+
+namespace fx
+{
+class Noise
+{
+public:
+    explicit Noise (State& s) : on (s, params::noiseOn), type (s, params::noiseType), amount (s, params::noiseAmount),
+        tone (s, params::noiseTone), mix (s, params::noiseMix), ducking (s, params::noiseDucking) {}
+
+    void prepare (double sampleRate) { sr = sampleRate; gain.reset (sr, 0.05); reset(); }
+    void reset() { ch = {}; envelope = 0.0f; hum = 0.0f; }
+
+    // key = dry input, used for ducking.
+    void process (Buffer& buffer, const Buffer& key, int n, float magnitude)
+    {
+        gain.setTargetValue (on.on() ? amount() * mix() * magnitude * 0.16f : 0.0f);
+        if (! gain.isSmoothing() && gain.getTargetValue() <= 0.0f) return;
+
+        const int kind = type.index(), channels = juce::jmin (2, buffer.getNumChannels());
+        const float attack = onePole (30.0f, sr), release = onePole (4.0f, sr);
+        const float crackleRate = (kind == 1 ? 28.0f : 7.0f) / (float) sr;
+        const float popDecay = std::exp (-1.0f / (0.0007f * (float) sr));
+        const float darkK = onePole (700.0f, sr), hissK = onePole (2500.0f, sr);
+        for (auto& c : ch) c.tilt.set (tone(), sr);
+
+        for (int i = 0; i < n; ++i)
+        {
+            float level = 0.0f;
+            for (int c = 0; c < channels; ++c) level = juce::jmax (level, std::abs (key.getSample (c, i)));
+            envelope += (level > envelope ? attack : release) * (level - envelope);
+            const float g = gain.getNextValue() * (1.0f - ducking() * juce::jlimit (0.0f, 1.0f, envelope * 4.0f));
+            hum += 60.0f / (float) sr; if (hum >= 1.0f) hum -= 1.0f;
+
+            for (int c = 0; c < channels; ++c)
+            {
+                auto& s = ch[(size_t) c];
+                const float white = rng.nextFloat() * 2.0f - 1.0f;
+                const float pink = s.pink (white);
+                s.dark += darkK * (pink - s.dark);
+                s.hiss += hissK * (white - s.hiss);
+                const float high = white - s.hiss;
+                float x = 0.0f;
+
+                if (kind <= 1) // vinyl: surface noise, crackle and rumble
+                {
+                    s.pop *= popDecay;
+                    if (rng.nextFloat() < crackleRate)
+                        s.pop = (rng.nextBool() ? 1.0f : -1.0f) * std::pow (rng.nextFloat(), 3.0f) * 7.0f;
+                    x = pink * 0.35f + s.pop * (0.4f + 0.6f * std::abs (white)) + s.dark * 0.8f;
+                }
+                else if (kind == 2) x = pink * 0.6f + high * 0.25f;
+                else if (kind == 3) x = pink * 0.4f + high * 0.45f;
+                else if (kind == 4) x = high * 0.35f + pink * 0.5f + 0.25f * std::sin (juce::MathConstants<float>::twoPi * hum);
+                else                x = s.dark * 2.5f;
+
+                buffer.addSample (c, i, s.tilt (x) * g);
+            }
+        }
+    }
+
+private:
+    struct Channel
+    {
+        float b0 = 0, b1 = 0, b2 = 0, dark = 0, hiss = 0, pop = 0;
+        Tilt tilt;
+        float pink (float w) // Paul Kellet, economy version
+        {
+            b0 = 0.99765f * b0 + w * 0.0990460f;
+            b1 = 0.96300f * b1 + w * 0.2965164f;
+            b2 = 0.57000f * b2 + w * 1.0526913f;
+            return (b0 + b1 + b2 + w * 0.1848f) * 0.22f;
+        }
+    };
+    Param on, type, amount, tone, mix, ducking;
+    std::array<Channel, 2> ch;
+    juce::Random rng;
+    juce::LinearSmoothedValue<float> gain;
+    double sr = 44100.0;
+    float envelope = 0.0f, hum = 0.0f;
+};
+}
