@@ -10,7 +10,7 @@ class Distort
 public:
     explicit Distort (State& s) : on (s, params::distortOn), type (s, params::distortType), drive (s, params::distortDrive),
         tone (s, params::distortTone), mix (s, params::distortMix), lo (s, params::distortLo), hi (s, params::distortHi),
-        oversample (s, params::oversample), hq (s, params::hq) {}
+        oversample (s, params::oversample), hq (s, params::hq), bias (s, params::distortBias), dynamics (s, params::distortDyn) {}
 
     static float shape (float x, int kind)
     {
@@ -44,7 +44,7 @@ public:
     void reset()
     {
         os2->reset(); os4->reset(); dryDelay.reset(); restDelay.reset(); padDelay.reset(); hp.reset(); lp.reset();
-        tilt = {}; dc = {};
+        tilt = {}; dc = {}; follower = 0.0f;
     }
     int latency() const { return maxLatency; }
 
@@ -69,16 +69,20 @@ public:
                 rest.setSample (c, i, x - band);
             }
 
-        const float g = gainSmooth.skip (n);
+        // Dynamics: loud notes push the drive harder.
+        const float level = wet.getRMSLevel (0, 0, n);
+        follower += (level > follower ? 0.4f : 0.05f) * (level - follower);
+        const float g = gainSmooth.skip (n) * (1.0f + dynamics() * juce::jmin (follower * 8.0f, 3.0f) * magnitude);
+        const float offset = bias() * 0.6f * magnitude; // even harmonics
         const float ref = 0.2f;
-        const float makeup = ref * 2.0f / (shape (ref * g, kind) - shape (-ref * g, kind));
+        const float makeup = ref * 2.0f / (shape (ref * g + offset, kind) - shape (-ref * g + offset, kind));
 
         juce::dsp::AudioBlock<float> block (wet.getArrayOfWritePointers(), (size_t) channels, (size_t) n);
-        auto apply = [g, makeup, kind] (juce::dsp::AudioBlock<float> b)
+        auto apply = [g, makeup, kind, offset] (juce::dsp::AudioBlock<float> b)
         {
             for (size_t c = 0; c < b.getNumChannels(); ++c)
                 for (size_t i = 0; i < b.getNumSamples(); ++i)
-                    b.getChannelPointer (c)[i] = shape (b.getChannelPointer (c)[i] * g, kind) * makeup;
+                    b.getChannelPointer (c)[i] = (shape (b.getChannelPointer (c)[i] * g + offset, kind) - shape (offset, kind)) * makeup;
         };
         if (mode == 0) apply (block);
         else
@@ -108,7 +112,8 @@ public:
     }
 
 private:
-    Param on, type, drive, tone, mix, lo, hi, oversample, hq;
+    Param on, type, drive, tone, mix, lo, hi, oversample, hq, bias, dynamics;
+    float follower = 0.0f;
     std::unique_ptr<juce::dsp::Oversampling<float>> os2, os4;
     Delay dryDelay, restDelay, padDelay;
     juce::dsp::StateVariableTPTFilter<float> hp, lp;

@@ -8,7 +8,8 @@ class Magnetic
 {
 public:
     explicit Magnetic (State& s) : on (s, params::magneticOn), type (s, params::magneticType), saturation (s, params::magneticSaturation),
-        warmth (s, params::magneticWarmth), mix (s, params::magneticMix), dropouts (s, params::magneticDropouts), stereo (s, params::magneticStereo) {}
+        warmth (s, params::magneticWarmth), mix (s, params::magneticMix), dropouts (s, params::magneticDropouts), stereo (s, params::magneticStereo), hiss (s, params::magneticHiss), head (s, params::magneticBump),
+        crosstalk (s, params::magneticCrosstalk), age (s, params::magneticAge) {}
 
     void prepare (const juce::dsp::ProcessSpec& spec)
     {
@@ -26,11 +27,11 @@ public:
 
         const auto t = (size_t) juce::jlimit (0, 3, type.index()); // Tape, Cassette, Reel, VHS
         const float bumpHz = std::array<float, 4> { 90, 120, 60, 150 }[t];
-        const float bumpAmt = std::array<float, 4> { 0.30f, 0.20f, 0.20f, 0.12f }[t] * magnitude;
+        const float bumpAmt = std::array<float, 4> { 0.30f, 0.20f, 0.20f, 0.12f }[t] * magnitude * head() * 2.0f;
         const float open = std::array<float, 4> { 18000, 13000, 20000, 10000 }[t];
         const float dark = std::array<float, 4> { 6000, 4000, 10000, 3200 }[t];
         const float dropScale = std::array<float, 4> { 0.7f, 1.2f, 0.4f, 1.8f }[t];
-        const float cutoff = open * std::pow (dark / open, warmth() * magnitude);
+        const float cutoff = open * std::pow (dark / open, warmth() * magnitude) * (1.0f - 0.5f * age() * magnitude);
         lp.setCutoffFrequency (juce::jmin (cutoff, (float) sr * 0.45f));
 
         const float drive = 1.0f + 3.0f * saturation() * magnitude;
@@ -39,7 +40,8 @@ public:
         const float lowK = onePole (bumpHz * 1.6f, sr), subK = onePole (bumpHz * 0.5f, sr), ramp = onePole (25.0f, sr);
         const float r = 1.0f - juce::MathConstants<float>::twoPi * 12.0f / (float) sr;
         const int channels = juce::jmin (2, buffer.getNumChannels());
-        const float dropAmt = dropouts() * magnitude * dropScale;
+        const float dropAmt = (dropouts() + 0.4f * age()) * magnitude * dropScale;
+        const float noise = (hiss() * hiss() * 0.02f) * magnitude, bleed = crosstalk() * 0.35f * magnitude;
 
         for (int i = 0; i < n; ++i)
         {
@@ -59,9 +61,11 @@ public:
                 else { gain[1] = gain[0]; }
 
                 const float dry = buffer.getSample (c, i);
-                bump[j][0] += lowK * (dry - bump[j][0]);
-                bump[j][1] += subK * (dry - bump[j][1]);
-                float x = dry + (bump[j][0] - bump[j][1]) * bumpAmt;
+                float in = dry;
+                if (channels == 2) in += (buffer.getSample (1 - c, i) - dry) * (c == 0 ? bleed : 0.0f);
+                bump[j][0] += lowK * (in - bump[j][0]);
+                bump[j][1] += subK * (in - bump[j][1]);
+                float x = in + (rng.nextFloat() * 2.0f - 1.0f) * noise + (bump[j][0] - bump[j][1]) * bumpAmt;
                 x = (std::tanh (x * drive + 0.1f) - bias) * makeup;
                 x = lp.processSample (c, dc[j] (x, r)) * gain[j];
                 buffer.setSample (c, i, dry + (x - dry) * m);
@@ -70,7 +74,7 @@ public:
     }
 
 private:
-    Param on, type, saturation, warmth, mix, dropouts, stereo;
+    Param on, type, saturation, warmth, mix, dropouts, stereo, hiss, head, crosstalk, age;
     juce::dsp::StateVariableTPTFilter<float> lp;
     std::array<DcBlock, 2> dc;
     std::array<std::array<float, 2>, 2> bump {};

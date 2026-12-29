@@ -57,17 +57,14 @@ LoboEditor::LoboEditor (LoboProcessor& p) : AudioProcessorEditor (p), processor 
     add (new Hotspot ({ 1017, 54, 48, 46 }, [this] { askPresetName(); }, "Save preset"));
     add (new Hotspot ({ 1085, 54, 48, 46 }, [this] { processor.presets.toggleFavourite(); canvas.repaint(); }, "Favourite"));
 
-    // Module name plates open the extra controls.
-    auto plate = [&] (juce::Rectangle<int> r, juce::String title, juce::StringArray ids)
+    // Module name plates open the page with every option of that module.
+    auto plate = [&] (juce::Rectangle<int> r, int module)
     {
-        add (new Hotspot (r, [this, r, title, ids] { showExtras (r, title, ids); }, title));
+        add (new Hotspot (r, [this, module] { openModule (moduleSpecs()[(size_t) module]); }, moduleSpecs()[(size_t) module].name));
     };
-    plate ({ 104, 178, 156, 38 }, "NOISE", { params::noiseDucking, params::noisePost });
-    plate ({ 606, 178, 184, 38 }, "WOBBLE", { params::wobbleRate, params::wobbleStereo });
-    plate ({ 1094, 178, 188, 38 }, "DISTORT", { params::distortMix, params::distortLo, params::distortHi });
-    plate ({ 104, 466, 172, 38 }, "DIGITAL", { params::digitalMix, params::digitalSmooth });
-    plate ({ 606, 466, 144, 38 }, "SPACE", { params::spaceLo, params::spaceHi });
-    plate ({ 1096, 466, 190, 38 }, "MAGNETIC", { params::magneticMix, params::magneticDropouts, params::magneticStereo });
+    plate ({ 104, 178, 156, 38 }, Chain::noise);    plate ({ 606, 178, 184, 38 }, Chain::wobble);
+    plate ({ 1094, 178, 188, 38 }, Chain::distort); plate ({ 104, 466, 172, 38 }, Chain::digital);
+    plate ({ 606, 466, 144, 38 }, Chain::space);    plate ({ 1096, 466, 190, 38 }, Chain::magnetic);
     add (new Hotspot ({ 70, 16, 440, 122 }, [this]
     {
         showExtras ({ 70, 16, 440, 122 }, "INPUT / OUTPUT", { params::inGain, params::outGain, params::width });
@@ -77,7 +74,12 @@ LoboEditor::LoboEditor (LoboProcessor& p) : AudioProcessorEditor (p), processor 
     add (new Hotspot ({ 1142, 54, 48, 46 }, [this] { showSettings(); }, "settings"));
     // the screw next to TONE opens the Echo panel
     echoPanel = std::make_unique<EchoPanel> (processor, &canvas);
-    add (new Hotspot ({ 830, 738, 42, 42 }, [this] { echoPanel->setVisible (true); echoPanel->toFront (false); help.toFront (false); }, "echo"));
+    add (new Hotspot ({ 830, 738, 42, 42 }, [this] { openModule (moduleSpecs()[Chain::echo]); }, "echo"));
+    chainBar = std::make_unique<ChainBar> (processor);
+    chainBar->onOpen = [this] (const ModuleSpec& m) { openModule (m); };
+    canvas.addAndMakeVisible (*chainBar);
+    fxPanel = std::make_unique<FxPanel> (processor, &canvas);
+    canvas.addChildComponent (*fxPanel);
     canvas.addChildComponent (*echoPanel);
     canvas.addChildComponent (help);
 
@@ -190,6 +192,7 @@ void LoboEditor::paintCanvas (juce::Graphics& g)
 void LoboEditor::timerCallback()
 {
     updateHelp();
+    chainBar->refresh();
     const bool bypassed = processor.apvts.getRawParameterValue (params::bypass)->load() > 0.5f;
     if (bypassed != bypassShown)
     {
@@ -281,6 +284,13 @@ void LoboEditor::showExtras (juce::Rectangle<int> from, const juce::String& titl
     auto content = std::make_unique<ui::Extras> (processor.apvts, title, ids, footer);
     content->setLookAndFeel (&look);
     juce::CallOutBox::launchAsynchronously (std::move (content), getLocalArea (&canvas, from), this);
+}
+
+void LoboEditor::openModule (const ui::ModuleSpec& m)
+{
+    if (m.module == Chain::echo) { fxPanel->setVisible (false); echoPanel->setVisible (true); echoPanel->toFront (false); }
+    else { echoPanel->setVisible (false); fxPanel->open (m); }
+    help.toFront (false);
 }
 
 void LoboEditor::updateHelp()

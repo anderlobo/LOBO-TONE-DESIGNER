@@ -9,7 +9,7 @@ class Wobble
 {
 public:
     explicit Wobble (State& s) : on (s, params::wobbleOn), type (s, params::wobbleType), amount (s, params::wobbleAmount),
-        depth (s, params::wobbleDepth), rate (s, params::wobbleRate), sync (s, params::wobbleSync), stereo (s, params::wobbleStereo) {}
+        depth (s, params::wobbleDepth), rate (s, params::wobbleRate), sync (s, params::wobbleSync), stereo (s, params::wobbleStereo), drifting (s, params::wobbleDrift), flutterRate (s, params::wobbleFlutterRate) {}
 
     void prepare (double sampleRate)
     {
@@ -56,13 +56,13 @@ public:
             drift += k * (driftTarget - drift);
             jitter += jk * (jitterTarget - jitter);
             wow += hz / (float) sr;       if (wow >= 1.0f) wow -= 1.0f;
-            flutter += 7.3f / (float) sr; if (flutter >= 1.0f) flutter -= 1.0f;
+            flutter += flutterRate() / (float) sr; if (flutter >= 1.0f) flutter -= 1.0f;
             const float wa = wowAmt.getNextValue(), fa = flutterAmt.getNextValue();
 
             for (int c = 0; c < channels; ++c)
             {
                 const float offset = (c == 1 && stereo.on()) ? 0.25f : 0.0f;
-                const float mod = wa * (0.85f * std::sin (twoPi * (wow + offset)) + 0.15f * drift)
+                const float mod = wa * ((1.0f - 0.6f * drifting()) * std::sin (twoPi * (wow + offset)) + 0.6f * drifting() * drift)
                                 + fa * (0.7f * std::sin (twoPi * (flutter + offset)) + 0.5f * jitter);
                 auto& line = buffers[(size_t) c];
                 line[(size_t) pos] = buffer.getSample (c, i);
@@ -81,7 +81,7 @@ public:
     }
 
 private:
-    Param on, type, amount, depth, rate, sync, stereo;
+    Param on, type, amount, depth, rate, sync, stereo, drifting, flutterRate;
     std::array<std::vector<float>, 2> buffers;
     juce::LinearSmoothedValue<float> wowAmt, flutterAmt;
     juce::Random rng;

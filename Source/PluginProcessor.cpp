@@ -19,6 +19,10 @@ void LoboProcessor::prepareToPlay (double sampleRate, int block)
 
     noise.prepare (sr); wobble.prepare (sr); distort.prepare (spec);
     digital.prepare (sr); space.prepare (spec); magnetic.prepare (spec); echo.prepare (spec);
+    reverse.prepare (sr); chorus.prepare (sr); tremolo.prepare (sr);
+    lastOrder = chain.get();
+    orderFade.reset (sr, 0.03);
+    orderFade.setCurrentAndTargetValue (1.0f);
 
     const int latency = wobble.latency() + distort.latency();
     setLatencySamples (latency);
@@ -60,16 +64,19 @@ void LoboProcessor::updateEq (int n)
 void LoboProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
-    double bpm = 0.0;
+    double bpm = 0.0, ppq = -1.0;
     if (auto* head = getPlayHead())
         if (auto position = head->getPosition())
+            {
             bpm = position->getBpm().orFallback (0.0);
+            if (position->getIsPlaying()) ppq = position->getPpqPosition().orFallback (-1.0);
+        }
 
     for (int start = 0; start < buffer.getNumSamples(); start += 64) // small chunks: smooth EQ and drive
     {
         const int n = juce::jmin (64, maxBlock, buffer.getNumSamples() - start);
         juce::AudioBuffer<float> chunk (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), start, n);
-        processChunk (chunk, n, bpm);
+        processChunk (chunk, n, bpm, ppq >= 0.0 ? ppq + start * (bpm / 60.0) / sr : -1.0);
         if (maxBlock < 64) start -= 64 - n; // host block smaller than a chunk
     }
 
@@ -78,12 +85,11 @@ void LoboProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
     levelR = buffer.getRMSLevel (juce::jmin (1, last), 0, buffer.getNumSamples());
 }
 
-void LoboProcessor::processChunk (juce::AudioBuffer<float>& buffer, int n, double bpm)
+void LoboProcessor::processChunk (juce::AudioBuffer<float>& buffer, int n, double bpm, double ppq)
 {
     auto value = [this] (const char* id) { return apvts.getRawParameterValue (id)->load(); };
     const int channels = juce::jmin (2, buffer.getNumChannels());
     const float magnitude = value (params::magnitude);
-    const bool post = value (params::noisePost) > 0.5f;
 
     // Latency-compensated copy of the input, for Mix and Bypass.
     for (int c = 0; c < channels; ++c)
@@ -96,14 +102,25 @@ void LoboProcessor::processChunk (juce::AudioBuffer<float>& buffer, int n, doubl
     inGain.setTargetValue (juce::Decibels::decibelsToGain (value (params::inGain)));
     inGain.applyGain (buffer, n);
 
-    if (! post) noise.process (buffer, buffer, n, magnitude);
-    wobble.process (buffer, n, magnitude, bpm);
-    distort.process (buffer, n, magnitude);
-    digital.process (buffer, n, magnitude);
-    space.process (buffer, n, magnitude);
-    magnetic.process (buffer, n, magnitude);
-    echo.process (buffer, n, bpm);
-    if (post) noise.process (buffer, dry, n, magnitude);
+    const auto order = chain.get();
+    if (order != lastOrder) { lastOrder = order; orderFade.setCurrentAndTargetValue (0.0f); orderFade.setTargetValue (1.0f); }
+
+    for (int module : order)
+        switch (module)
+        {
+            case Chain::noise:    noise.process (buffer, dry, n, magnitude); break;
+            case Chain::wobble:   wobble.process (buffer, n, magnitude, bpm); break;
+            case Chain::distort:  distort.process (buffer, n, magnitude); break;
+            case Chain::digital:  digital.process (buffer, n, magnitude); break;
+            case Chain::space:    space.process (buffer, n, magnitude); break;
+            case Chain::magnetic: magnetic.process (buffer, n, magnitude); break;
+            case Chain::reverse:  reverse.process (buffer, n, magnitude, bpm); break;
+            case Chain::chorus:   chorus.process (buffer, n, magnitude, bpm); break;
+            case Chain::tremolo:  tremolo.process (buffer, n, magnitude, bpm, ppq); break;
+            case Chain::echo:     echo.process (buffer, n, bpm); break;
+            default: break;
+        }
+    orderFade.applyGain (buffer, n); // avoids a click while modules are being moved
 
     updateEq (n);
     juce::dsp::AudioBlock<float> block (buffer);
@@ -143,6 +160,7 @@ void LoboProcessor::setStateInformation (const void* data, int size)
         if (xml->hasTagName (apvts.state.getType()))
             {
             apvts.replaceState (juce::ValueTree::fromXml (*xml));
+            chain.sync();
             presets.clearModified();
         }
 }

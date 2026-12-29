@@ -7,7 +7,8 @@ class Noise
 {
 public:
     explicit Noise (State& s) : on (s, params::noiseOn), type (s, params::noiseType), amount (s, params::noiseAmount),
-        tone (s, params::noiseTone), mix (s, params::noiseMix), ducking (s, params::noiseDucking) {}
+        tone (s, params::noiseTone), mix (s, params::noiseMix), ducking (s, params::noiseDucking), width (s, params::noiseWidth),
+        gate (s, params::noiseGate), lo (s, params::noiseLo), hi (s, params::noiseHi) {}
 
     void prepare (double sampleRate) { sr = sampleRate; gain.reset (sr, 0.05); reset(); }
     void reset() { ch = {}; envelope = 0.0f; hum = 0.0f; }
@@ -24,13 +25,17 @@ public:
         const float popDecay = std::exp (-1.0f / (0.0007f * (float) sr));
         const float darkK = onePole (700.0f, sr), hissK = onePole (2500.0f, sr);
         for (auto& c : ch) c.tilt.set (tone(), sr);
+        const float loK = onePole (lo(), sr), hiK = onePole (juce::jmin (hi(), (float) sr * 0.45f), sr);
+        const bool useLo = lo() > 21.0f, useHi = hi() < 19999.0f, gated = gate.on();
 
         for (int i = 0; i < n; ++i)
         {
             float level = 0.0f;
             for (int c = 0; c < channels; ++c) level = juce::jmax (level, std::abs (key.getSample (c, i)));
             envelope += (level > envelope ? attack : release) * (level - envelope);
-            const float g = gain.getNextValue() * (1.0f - ducking() * juce::jlimit (0.0f, 1.0f, envelope * 4.0f));
+            float g = gain.getNextValue() * (1.0f - ducking() * juce::jlimit (0.0f, 1.0f, envelope * 4.0f));
+            if (gated) g *= juce::jlimit (0.0f, 1.0f, (envelope - 0.002f) * 120.0f); // noise only while you play
+            std::array<float, 2> add {};
             hum += 60.0f / (float) sr; if (hum >= 1.0f) hum -= 1.0f;
 
             for (int c = 0; c < channels; ++c)
@@ -55,15 +60,21 @@ public:
                 else if (kind == 4) x = high * 0.35f + pink * 0.5f + 0.25f * std::sin (juce::MathConstants<float>::twoPi * hum);
                 else                x = s.dark * 2.5f;
 
-                buffer.addSample (c, i, s.tilt (x) * g);
+                float out = s.tilt (x);
+                if (useLo) { s.low += loK * (out - s.low); out -= s.low; }
+                if (useHi) { s.high += hiK * (out - s.high); out = s.high; }
+                add[(size_t) c] = out * g;
             }
+            const float mid = 0.5f * (add[0] + add[1]), w = width();
+            for (int c = 0; c < channels; ++c)
+                buffer.addSample (c, i, channels == 2 ? mid + (add[(size_t) c] - mid) * w : add[0]);
         }
     }
 
 private:
     struct Channel
     {
-        float b0 = 0, b1 = 0, b2 = 0, dark = 0, hiss = 0, pop = 0;
+        float b0 = 0, b1 = 0, b2 = 0, dark = 0, hiss = 0, pop = 0, low = 0, high = 0;
         Tilt tilt;
         float pink (float w) // Paul Kellet, economy version
         {
@@ -73,7 +84,7 @@ private:
             return (b0 + b1 + b2 + w * 0.1848f) * 0.22f;
         }
     };
-    Param on, type, amount, tone, mix, ducking;
+    Param on, type, amount, tone, mix, ducking, width, gate, lo, hi;
     std::array<Channel, 2> ch;
     juce::Random rng;
     juce::LinearSmoothedValue<float> gain;

@@ -1,11 +1,12 @@
 #pragma once
 #include "PluginProcessor.h"
 #include "UI/EchoPanel.h"
+#include "UI/FxPanel.h"
 
 class LoboEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    static constexpr int artW = 1536, artH = 1024;
+    static constexpr int artW = 1536, artH = 1100;
     explicit LoboEditor (LoboProcessor&);
     ~LoboEditor() override;
     void resized() override;
@@ -37,6 +38,9 @@ private:
     void updateHelp();
     void showSettings();
     std::unique_ptr<ui::EchoPanel> echoPanel;
+    std::unique_ptr<ui::FxPanel> fxPanel;
+    std::unique_ptr<ui::ChainBar> chainBar;
+    void openModule (const ui::ModuleSpec&);
     ui::Help help;
     juce::PropertiesFile settings;
     juce::Component* hovered = nullptr;

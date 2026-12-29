@@ -6,7 +6,7 @@ namespace params
 #define ID(n) inline constexpr auto n = #n;
 ID(magnitude) ID(inGain) ID(outGain) ID(masterMix) ID(width) ID(bypass) ID(oversample) ID(hq)
 ID(toneBass) ID(toneLowMid) ID(toneMid) ID(toneHighMid) ID(toneTreble)
-ID(noiseOn) ID(noiseType) ID(noiseAmount) ID(noiseTone) ID(noiseMix) ID(noisePost) ID(noiseDucking)
+ID(noiseOn) ID(noiseType) ID(noiseAmount) ID(noiseTone) ID(noiseMix) ID(noiseDucking) ID(noiseWidth) ID(noiseGate) ID(noiseLo) ID(noiseHi)
 ID(wobbleOn) ID(wobbleType) ID(wobbleAmount) ID(wobbleDepth) ID(wobbleRate) ID(wobbleSync) ID(wobbleStereo)
 ID(distortOn) ID(distortType) ID(distortDrive) ID(distortTone) ID(distortMix) ID(distortLo) ID(distortHi)
 ID(digitalOn) ID(digitalType) ID(digitalBits) ID(digitalCrush) ID(digitalRate) ID(digitalSmooth) ID(digitalMix)
@@ -16,6 +16,13 @@ ID(echoOn) ID(echoMix) ID(echoSync) ID(echoTime) ID(echoFeedback) ID(echoOffset)
 ID(echoScrub) ID(echoWidth) ID(echoPing) ID(echoDuck) ID(echoSmooth) ID(echoLoCut) ID(echoHiCut) ID(echoFlux)
 ID(echoGrains) ID(echoPitch) ID(echoReverse) ID(echoFreeze) ID(echoInput) ID(echoVarispeed) ID(echoEqOn)
 ID(echoEqLo) ID(echoEqHi) ID(echoLoShape) ID(echoHiShape) ID(echoComp) ID(echoClip) ID(echoOutput)
+ID(wobbleDrift) ID(wobbleFlutterRate) ID(distortBias) ID(distortDyn) ID(digitalJitter) ID(digitalPre)
+ID(magneticHiss) ID(magneticBump) ID(magneticCrosstalk) ID(magneticAge)
+ID(spacePre) ID(spaceTone) ID(spaceDamp) ID(spaceMod) ID(spaceVintage) ID(spaceWidth) ID(spaceDuck)
+ID(echoType)
+ID(revOn) ID(revMode) ID(revSync) ID(revDiv) ID(revTime) ID(revMix) ID(revFeedback) ID(revFade) ID(revTone) ID(revChance) ID(revWidth)
+ID(choOn) ID(choMode) ID(choSync) ID(choDiv) ID(choRate) ID(choDepth) ID(choDelay) ID(choFeedback) ID(choWidth) ID(choTone) ID(choMix)
+ID(treOn) ID(treMode) ID(treSync) ID(treDiv) ID(treRate) ID(treDepth) ID(treShape) ID(treSmooth) ID(trePhase) ID(trePattern) ID(treMix)
 #undef ID
 
 inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
@@ -51,7 +58,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     onOff (noiseOn, "Noise On", true);
     choice (noiseType, "Noise Type", { "Vinyl", "Vinyl Dirty", "Tape", "Cassette", "VHS", "Ambient" });
     pct (noiseAmount, "Noise Amount", 0.35f); pct (noiseTone, "Noise Tone", 0.5f); pct (noiseMix, "Noise Mix", 0.5f);
-    onOff (noisePost, "Noise Post", true); pct (noiseDucking, "Noise Ducking", 0.3f);
+    pct (noiseDucking, "Noise Ducking", 0.3f);
 
     onOff (wobbleOn, "Wobble On", true);
     choice (wobbleType, "Wobble Type", { "Wow & Flutter", "Wow", "Flutter" });
@@ -71,7 +78,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     pct (digitalSmooth, "Smooth", 0.2f); pct (digitalMix, "Digital Mix", 0.35f);
 
     onOff (spaceOn, "Space On", true);
-    choice (spaceType, "Space Type", { "Plate", "Room", "Hall", "Spring" });
+    choice (spaceType, "Space Type", { "Plate", "Room", "Hall", "Spring", "Chamber", "Auditorium", "Cathedral", "Ambient", "Vintage 80s" });
     pct (spaceSize, "Size", 0.4f); pct (spaceDecay, "Decay", 0.4f); pct (spaceMix, "Space Mix", 0.2f);
     hz (spaceLo, "Space Low Cut", 120.0f); hz (spaceHi, "Space High Cut", 12000.0f);
 
@@ -96,6 +103,39 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     onOff (echoEqOn, "Echo EQ", false); hz (echoEqLo, "EQ Low Cut", 150.0f); hz (echoEqHi, "EQ High Cut", 8000.0f);
     choice (echoLoShape, "Low Shape", { "Soft", "Resonant" }); choice (echoHiShape, "High Shape", { "Soft", "Steep" });
     pct (echoComp, "Compress", 0.0f); onOff (echoClip, "Clip", false); db (echoOutput, "Echo Output", 24.0f);
+
+    pct (noiseWidth, "Noise Width", 1.0f); onOff (noiseGate, "Auto Gate", false);
+    hz (noiseLo, "Noise Low Cut", 20.0f); hz (noiseHi, "Noise High Cut", 20000.0f);
+    pct (wobbleDrift, "Drift", 0.25f); unit (wobbleFlutterRate, "Flutter Rate", { 3.0f, 14.0f, 0.1f }, 7.3f, " Hz", 1);
+    pct (distortBias, "Bias", 0.0f); pct (distortDyn, "Dynamics", 0.0f);
+    pct (digitalJitter, "Jitter", 0.0f); hz (digitalPre, "Pre Filter", 20000.0f);
+    pct (magneticHiss, "Tape Hiss", 0.0f); pct (magneticBump, "Head Bump", 0.5f); pct (magneticCrosstalk, "Crosstalk", 0.0f); pct (magneticAge, "Age", 0.0f);
+    unit (spacePre, "Pre Delay", { 0.0f, 250.0f, 1.0f, 0.5f }, 0.0f, " ms", 0);
+    pct (spaceTone, "Reverb Tone", 0.5f); pct (spaceDamp, "Damping", 0.5f); pct (spaceMod, "Modulation", 0.15f);
+    pct (spaceVintage, "Vintage", 0.2f); pct (spaceWidth, "Reverb Width", 1.0f, 2.0f); pct (spaceDuck, "Reverb Duck", 0.0f);
+    choice (echoType, "Echo Type", { "Digital", "Analog", "Tape", "Slap", "Saturado", "Lo-Fi", "Dub" });
+
+    const StringArray divs { "1/16", "1/8", "1/4", "1/2", "1/1", "2/1" };
+    onOff (revOn, "Reverse On", false); choice (revMode, "Reverse Mode", { "Reverse", "Swell", "Octave Up", "Half Speed", "Stutter", "Texture" });
+    onOff (revSync, "Reverse Sync", true); choice (revDiv, "Reverse Division", divs, 2);
+    unit (revTime, "Reverse Length", { 50.0f, 3000.0f, 1.0f, 0.5f }, 500.0f, " ms", 0);
+    pct (revMix, "Reverse Mix", 0.6f); pct (revFeedback, "Reverse Feedback", 0.0f, 0.9f); pct (revFade, "Softness", 0.25f);
+    hz (revTone, "Reverse Tone", 12000.0f); pct (revChance, "Chance", 1.0f); pct (revWidth, "Reverse Width", 0.0f);
+
+    onOff (choOn, "Chorus On", false); choice (choMode, "Chorus Mode", { "Classic", "Ensemble", "Dimension", "Vibrato" });
+    onOff (choSync, "Chorus Sync", false); choice (choDiv, "Chorus Division", divs, 4);
+    unit (choRate, "Chorus Rate", { 0.05f, 8.0f, 0.01f, 0.4f }, 0.8f, " Hz", 2);
+    pct (choDepth, "Chorus Depth", 0.5f); unit (choDelay, "Chorus Delay", { 2.0f, 30.0f, 0.1f }, 12.0f, " ms", 1);
+    pct (choFeedback, "Chorus Feedback", 0.0f, 0.9f); pct (choWidth, "Chorus Width", 1.0f, 2.0f);
+    hz (choTone, "Chorus Tone", 12000.0f); pct (choMix, "Chorus Mix", 0.5f);
+
+    onOff (treOn, "Tremolo On", false); choice (treMode, "Tremolo Mode", { "Smooth", "Vibey", "Gated", "Auto Pan", "Harmonic" });
+    onOff (treSync, "Tremolo Sync", true); choice (treDiv, "Tremolo Division", { "1/2", "1/4", "1/8", "1/8T", "1/16", "1/32" }, 2);
+    unit (treRate, "Tremolo Rate", { 0.1f, 20.0f, 0.01f, 0.4f }, 5.0f, " Hz", 2);
+    pct (treDepth, "Tremolo Depth", 0.7f); choice (treShape, "Shape", { "Sine", "Triangle", "Square", "Saw" });
+    pct (treSmooth, "Tremolo Smooth", 0.2f); unit (trePhase, "Stereo Phase", { 0.0f, 180.0f, 1.0f }, 0.0f, " deg", 0);
+    choice (trePattern, "Gate Pattern", { "Pulse", "Offbeat", "Trance", "Gallop", "Tresillo", "Dembow" });
+    pct (treMix, "Tremolo Mix", 1.0f);
     return l;
 }
 }

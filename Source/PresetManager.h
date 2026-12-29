@@ -1,14 +1,15 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Parameters.h"
+#include "Chain.h"
 
 class PresetManager : private juce::AudioProcessorParameter::Listener
 {
 public:
     using State = juce::AudioProcessorValueTreeState;
-    struct Preset { juce::String name, category; std::vector<std::pair<const char*, float>> values; juce::File file; };
+    struct Preset { juce::String name, category; std::vector<std::pair<const char*, float>> values; juce::File file; const char* order = nullptr; };
 
-    explicit PresetManager (State& s) : state (s)
+    PresetManager (State& s, Chain& c) : state (s), chain (c)
     {
         for (auto* p : state.processor.getParameters()) p->addListener (this);
         rescan();
@@ -37,6 +38,7 @@ public:
     juce::String currentName() const { return state.state.getProperty ("presetName", "Init").toString(); }
     bool isModified() const { return modified.load(); }
     void clearModified() { modified = false; }
+    void setModified() { modified = true; }
     bool isFavourite (const juce::String& n) const { return favourites.contains (n); }
     bool currentIsUser() const { const int i = currentIndex(); return i >= 0 && bank[(size_t) i].file != juce::File(); }
 
@@ -80,6 +82,7 @@ public:
 
             r->beginChangeGesture(); r->setValueNotifyingHost (v); r->endChangeGesture();
         }
+        chain.load (xml != nullptr ? xml->getStringAttribute ("order") : juce::String (preset.order != nullptr ? preset.order : ""));
         state.state.setProperty ("presetName", preset.name, nullptr);
         modified = false;
     }
@@ -142,10 +145,15 @@ private:
           { "Ghost Plate", "Space", { { noiseType, 5 }, { spaceSize, 0.6f }, { spaceDecay, 0.65f }, { spaceMix, 0.45f }, { width, 1.3f } }, {} },
           { "Distant Hall", "Space", { { spaceType, 2 }, { spaceSize, 0.8f }, { spaceDecay, 0.75f }, { spaceMix, 0.5f }, { toneHighMid, -3.0f }, { width, 1.4f } }, {} },
           { "Spring Box", "Space", { { spaceType, 3 }, { spaceDecay, 0.5f }, { spaceMix, 0.4f }, { distortType, 2 }, { distortDrive, 0.35f } }, {} },
+          { "Reverse Dreams", "Creative", { { revOn, 1 }, { revDiv, 3 }, { revMix, 0.55f }, { revFeedback, 0.3f }, { spaceType, 7 }, { spaceMix, 0.4f }, { noiseOn, 0 } }, {} },
+          { "Wide Chorus Tape", "Creative", { { choOn, 1 }, { choMode, 1 }, { choWidth, 1.6f }, { magneticType, 1 } }, {} },
+          { "Trance Gate", "Creative", { { treOn, 1 }, { treMode, 2 }, { treDiv, 4 }, { trePattern, 2 }, { echoOn, 1 }, { echoType, 1 } }, {} },
+          { "Vibey Keys", "Creative", { { treOn, 1 }, { treMode, 1 }, { treSync, 0 }, { treRate, 4.2f }, { choOn, 1 }, { choMode, 2 } }, {} },
         };
     }
 
     State& state;
+    Chain& chain;
     std::vector<Preset> bank;
     juce::StringArray favourites;
     std::atomic<bool> modified { false };

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(LOBOToneDesigner VERSION 1.1.1 LANGUAGES C CXX)
+project(LOBOToneDesigner VERSION 1.2.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -19,7 +19,7 @@ juce_add_plugin(LoboToneDesigner
 
 juce_add_binary_data(Assets SOURCES
     Assets/background.png Assets/cap_fader.png Assets/cap_ball.png
-    Assets/echo_panel.png Assets/cap_knob.png Assets/cap_big.png Assets/screw.png
+    Assets/echo_panel.png Assets/fx_panel.png Assets/cap_knob.png Assets/cap_big.png Assets/screw.png
     Assets/Oswald.ttf Assets/ShareTechMono.ttf)
 
 target_sources(LoboToneDesigner PRIVATE Source/PluginProcessor.cpp Source/PluginEditor.cpp)

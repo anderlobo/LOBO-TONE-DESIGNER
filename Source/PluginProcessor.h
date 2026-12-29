@@ -6,6 +6,9 @@
 #include "DSP/Space.h"
 #include "DSP/Magnetic.h"
 #include "DSP/Echo.h"
+#include "DSP/Reverse.h"
+#include "DSP/Chorus.h"
+#include "DSP/Tremolo.h"
 #include "PresetManager.h"
 
 class LoboProcessor final : public juce::AudioProcessor
@@ -34,17 +37,22 @@ public:
     void setStateInformation (const void*, int) override;
 
     juce::AudioProcessorValueTreeState apvts { *this, nullptr, "PARAMS", params::createLayout() };
-    PresetManager presets { apvts };
+    Chain chain { apvts };
+    PresetManager presets { apvts, chain };
     std::atomic<float> levelL { 0.0f }, levelR { 0.0f }; // output RMS for the VU meters
     fx::Echo echo { apvts };
 
 private:
-    void processChunk (juce::AudioBuffer<float>&, int, double);
+    void processChunk (juce::AudioBuffer<float>&, int, double, double);
     void updateEq (int);
 
     fx::Noise noise { apvts };     fx::Wobble wobble { apvts };
     fx::Distort distort { apvts }; fx::Digital digital { apvts };
     fx::Space space { apvts };     fx::Magnetic magnetic { apvts };
+    fx::Reverse reverse { apvts }; fx::Chorus chorus { apvts };
+    fx::Tremolo tremolo { apvts };
+    Chain::Order lastOrder {};
+    juce::LinearSmoothedValue<float> orderFade;
 
     using Filter = juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>, juce::dsp::IIR::Coefficients<float>>;
     std::array<Filter, 5> eq;

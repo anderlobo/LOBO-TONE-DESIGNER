@@ -17,7 +17,7 @@ public:
         grains (s, params::echoGrains), pitch (s, params::echoPitch), reverse (s, params::echoReverse), freeze (s, params::echoFreeze),
         input (s, params::echoInput), varispeed (s, params::echoVarispeed), eqOn (s, params::echoEqOn), eqLo (s, params::echoEqLo),
         eqHi (s, params::echoEqHi), loShape (s, params::echoLoShape), hiShape (s, params::echoHiShape), comp (s, params::echoComp),
-        clip (s, params::echoClip), output (s, params::echoOutput) {}
+        clip (s, params::echoClip), output (s, params::echoOutput), type (s, params::echoType) {}
 
     // Note length (0..5 = 1/32 .. 1/1) chosen by the Time knob and the L/R offset.
     static int division (float timeValue, float offsetValue, int channel)
@@ -31,11 +31,18 @@ public:
         return 0.01f * std::pow (200.0f, timeValue) * (1.0f + 0.5f * shift);
     }
 
+    static float slapSeconds (float timeValue, float offsetValue, int channel)
+    {
+        const float shift = channel == 0 ? juce::jmin (0.0f, offsetValue) : -juce::jmax (0.0f, offsetValue);
+        return (0.06f + 0.12f * timeValue) * (1.0f + 0.4f * shift);
+    }
+
     void prepare (const juce::dsp::ProcessSpec& spec)
     {
         sr = spec.sampleRate;
         for (auto& l : lines) l.assign ((size_t) (sr * 9.0), 0.0f);
         for (auto* f : { &fbHp, &fbLp, &eqHp, &eqLp, &eqHp2, &eqLp2 }) f->prepare (spec);
+        colourLp = colourHp = {};
         for (auto* f : { &fbHp, &eqHp, &eqHp2 }) f->setType (juce::dsp::StateVariableTPTFilterType::highpass);
         for (auto* f : { &fbLp, &eqLp, &eqLp2 }) f->setType (juce::dsp::StateVariableTPTFilterType::lowpass);
         wetGain.reset (sr, 0.05); sendGain.reset (sr, 0.03); outGain.reset (sr, 0.03);
@@ -46,7 +53,7 @@ public:
         for (auto& l : lines) std::fill (l.begin(), l.end(), 0.0f);
         for (auto* f : { &fbHp, &fbLp, &eqHp, &eqLp, &eqHp2, &eqLp2 }) f->reset();
         delay = {}; jitter = {}; phase = 0.0f; pos = 0; duckEnv = compEnv = fluxPhase = fluxNoise = fluxTarget = scrubNow = 0.0f;
-        fluxCount = scopeCount = 0; scopePeak = {}; dirty = false;
+        fluxCount = scopeCount = 0; scopePeak = {}; dirty = false; colourLp = colourHp = held = {}; holdCount = 0; modPhase = 0.0f;
         for (auto& c : scope) for (auto& v : c) v = 0.0f;
         inPeak = outPeak = reduction = 0.0f;
     }
@@ -78,6 +85,13 @@ public:
             if (delay[(size_t) c] <= 0.0f) delay[(size_t) c] = target[(size_t) c];
         }
 
+        const int kind = type.index(); // Digital, Analog, Tape, Slap, Saturado, Lo-Fi, Dub
+        if (kind == 3)
+            for (int c = 0; c < 2; ++c) target[(size_t) c] = slapSeconds (time(), offset(), c) / speed * (float) sr;
+        const float colourLpK = onePole (juce::jmin ((float) sr * 0.45f, std::array<float, 7> { 20000, 2800, 4500, 6000, 6000, 3000, 1800 }[(size_t) kind]), sr);
+        const float colourHpK = onePole (std::array<float, 7> { 1, 60, 150, 100, 80, 350, 250 }[(size_t) kind], sr);
+        const float colourDrive = std::array<float, 7> { 0, 1.4f, 1.8f, 1.1f, 5.0f, 1.5f, 2.2f }[(size_t) kind];
+        const float modDepth = std::array<float, 7> { 0, 0.0006f, 0.0012f, 0, 0, 0.0004f, 0.0005f }[(size_t) kind] * (float) sr;
         const float glide = 1.0f - std::exp (-1.0f / ((0.005f + smooth() * 0.6f) * (float) sr));
         const float scrubK = 1.0f - std::exp (-1.0f / (0.04f * (float) sr));
         const float nyq = (float) sr * 0.45f;
@@ -90,7 +104,7 @@ public:
         const float ratio = std::pow (2.0f, pitch() / 12.0f) * (reverse.on() ? -1.0f : 1.0f);
         const float grainLength = 0.09f * (float) sr;
         const float grainMix = (pitch() != 0.0f || reverse.on()) ? 1.0f : grains();
-        const float fb = feedback(), pp = ping(), comping = comp();
+        const float fb = feedback() * (kind == 3 ? 0.4f : (kind == 6 ? 1.1f : 1.0f)), pp = ping(), comping = comp();
         const float threshold = juce::jmap (comping, 1.0f, 0.06f), makeup = 1.0f + comping * 2.0f;
         const float attack = onePole (60.0f, sr), release = onePole (2.0f, sr);
         const int channels = juce::jmin (2, buffer.getNumChannels()), size = (int) lines[0].size();
@@ -113,6 +127,8 @@ public:
             fluxPhase += 0.9f / (float) sr; if (fluxPhase >= 1.0f) fluxPhase -= 1.0f;
             const float wobble = flux() * (float) sr * 0.004f * (std::sin (juce::MathConstants<float>::twoPi * fluxPhase) + fluxNoise);
 
+            modPhase += (kind == 2 ? 1.3f : 0.7f) / (float) sr; if (modPhase >= 1.0f) modPhase -= 1.0f;
+            if (--holdCount < 0) holdCount = 3;
             const float before = phase;
             phase += 1.0f / grainLength; if (phase >= 1.0f) phase -= 1.0f;
             if (phase < before)                       jitter[0] = rng.nextFloat();
@@ -132,7 +148,8 @@ public:
             {
                 const auto k = (size_t) c;
                 delay[k] += glide * (target[k] - delay[k]);
-                const float d = delay[k] * (1.0f + 0.5f * scrubNow) + wobble;
+                const float d = delay[k] * (1.0f + 0.5f * scrubNow) + wobble
+                              + modDepth * std::sin (juce::MathConstants<float>::twoPi * (modPhase + 0.25f * (float) c));
                 float y = read (c, d);
                 if (grainMix > 0.0f)
                 {
@@ -161,6 +178,13 @@ public:
                     const float mono = 0.5f * (in[0] + in[1]);
                     const float dryIn = in[k] * (1.0f - pp) + (c == 0 ? mono : 0.0f) * pp;
                     w = dryIn * send + back * fb;
+                    if (kind != 0) // each repeat passes through the machine once more
+                    {
+                        colourLp[k] += colourLpK * (w - colourLp[k]);
+                        colourHp[k] += colourHpK * (colourLp[k] - colourHp[k]);
+                        w = std::tanh ((colourLp[k] - colourHp[k]) * colourDrive) / colourDrive;
+                        if (kind == 5) { if (holdCount == 0) held[k] = std::round (w * 96.0f) / 96.0f; w = held[k]; }
+                    }
                     if (std::abs (w) > 0.8f) w = std::copysign (0.8f + 0.4f * std::tanh ((std::abs (w) - 0.8f) * 2.5f), w);
                 }
                 lines[k][(size_t) pos] = w;
@@ -217,7 +241,10 @@ public:
 
 private:
     Param on, mix, sync, time, feedback, offset, dotL, dotR, scrub, width, ping, duck, smooth, loCut, hiCut, flux, grains,
-          pitch, reverse, freeze, input, varispeed, eqOn, eqLo, eqHi, loShape, hiShape, comp, clip, output;
+          pitch, reverse, freeze, input, varispeed, eqOn, eqLo, eqHi, loShape, hiShape, comp, clip, output, type;
+    std::array<float, 2> colourLp {}, colourHp {}, held {};
+    float modPhase = 0;
+    int holdCount = 0;
     std::array<std::vector<float>, 2> lines;
     juce::dsp::StateVariableTPTFilter<float> fbHp, fbLp, eqHp, eqLp, eqHp2, eqLp2;
     juce::LinearSmoothedValue<float> wetGain, sendGain, outGain;

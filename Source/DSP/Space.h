@@ -8,12 +8,14 @@ class Space
 {
 public:
     explicit Space (State& s) : on (s, params::spaceOn), type (s, params::spaceType), size (s, params::spaceSize),
-        decay (s, params::spaceDecay), mix (s, params::spaceMix), lowCut (s, params::spaceLo), highCut (s, params::spaceHi) {}
+        decay (s, params::spaceDecay), mix (s, params::spaceMix), lowCut (s, params::spaceLo), highCut (s, params::spaceHi), pre (s, params::spacePre), tone (s, params::spaceTone),
+        damping (s, params::spaceDamp), mod (s, params::spaceMod), vintage (s, params::spaceVintage), width (s, params::spaceWidth), duck (s, params::spaceDuck) {}
 
     void prepare (const juce::dsp::ProcessSpec& spec)
     {
         sr = spec.sampleRate;
-        for (auto& l : lines) l.assign ((size_t) (0.16 * sr), 0.0f);
+        for (auto& l : lines) l.assign ((size_t) (0.45 * sr), 0.0f);
+        for (auto& p : predelay) p.assign ((size_t) (0.26 * sr) + 4, 0.0f);
         for (size_t a = 0; a < 4; ++a)
             diffusers[a].assign ((size_t) (sr * std::array<double, 4> { 0.0047, 0.0051, 0.0017, 0.0019 }[a]), 0.0f);
         hp.prepare (spec); hp.setType (juce::dsp::StateVariableTPTFilterType::highpass);
@@ -25,6 +27,8 @@ public:
     {
         for (auto& l : lines) std::fill (l.begin(), l.end(), 0.0f);
         for (auto& d : diffusers) std::fill (d.begin(), d.end(), 0.0f);
+        for (auto& p : predelay) std::fill (p.begin(), p.end(), 0.0f);
+        tilt = {}; envelope = lfo = 0.0f; prePos = 0;
         damp = {}; length = {}; apPos = {}; pos = 0; hp.reset(); lp.reset();
     }
 
@@ -38,11 +42,15 @@ public:
         }
         active = true;
 
-        const auto t = (size_t) juce::jlimit (0, 3, type.index());
-        const float scale = std::array<float, 4> { 0.6f, 0.4f, 1.15f, 0.75f }[t] * juce::jmap (size(), 0.6f, 1.6f) / 1.15f;
-        const float rt60 = 0.25f * std::pow (24.0f, decay()) * (t == 2 ? 1.4f : 1.0f);
-        const float dampK = onePole (std::array<float, 4> { 10000.0f, 5500.0f, 6500.0f, 3200.0f }[t], sr);
+        const auto t = (size_t) juce::jlimit (0, 8, type.index());
+        const float scale = std::array<float, 9> { 0.6f, 0.4f, 1.15f, 0.75f, 0.6f, 1.45f, 1.9f, 1.6f, 0.8f }[t] * juce::jmap (size(), 0.6f, 1.6f) / 1.15f;
+        const float rt60 = 0.25f * std::pow (24.0f, decay()) * std::array<float, 9> { 1.0f, 0.8f, 1.4f, 1.0f, 1.0f, 1.7f, 2.4f, 3.0f, 1.2f }[t];
+        const float dampK = onePole (juce::jmin ((float) sr * 0.45f, std::array<float, 9> { 10000.0f, 5500.0f, 6500.0f, 3200.0f, 6000.0f, 5500.0f, 4500.0f, 9000.0f, 8000.0f }[t]
+                                                        * std::pow (4.0f, 0.5f - damping())), sr);
         const float apG = t == 3 ? 0.75f : 0.6f;
+        const float age = vintage() * magnitude, steps = std::pow (2.0f, 15.0f - 7.0f * age);
+        const float preSamples = pre() * 0.001f * (float) sr, depth = mod() * 0.0012f * (float) sr;
+        for (auto& x : tilt) x.set (tone(), sr);
         const std::array<float, 8> ms { 29.7f, 37.1f, 41.1f, 43.7f, 53.0f, 59.3f, 67.7f, 73.1f };
 
         std::array<float, 8> target {}, gain {};
@@ -63,7 +71,12 @@ public:
             for (int c = 0; c < 2; ++c)
             {
                 const int src = juce::jmin (c, channels - 1);
-                float x = lp.processSample (c, hp.processSample (c, buffer.getSample (src, s)));
+                auto& line = predelay[(size_t) c];
+                const int plen = (int) line.size();
+                line[(size_t) prePos] = buffer.getSample (src, s);
+                const float delayed = line[(size_t) ((prePos - (int) preSamples + plen) % plen)];
+                float x = lp.processSample (c, hp.processSample (c, delayed));
+                if (age > 0.0f) x = std::round (std::tanh (x * (1.0f + 2.0f * age)) / (1.0f + 2.0f * age) * steps) / steps;
                 for (int a = c; a < 4; a += 2)
                 {
                     auto& d = diffusers[(size_t) a];
@@ -76,11 +89,13 @@ public:
                 in[(size_t) c] = x;
             }
 
+            prePos = (prePos + 1) % (int) predelay[0].size();
+            lfo += 0.6f / (float) sr; if (lfo >= 1.0f) lfo -= 1.0f;
             std::array<float, 8> y {};
             for (size_t i = 0; i < 8; ++i)
             {
                 length[i] += 0.0005f * (target[i] - length[i]);
-                float read = (float) pos - juce::jmin (length[i], (float) (sizeL - 4));
+                float read = (float) pos - juce::jmin (length[i] + depth * (1.0f + std::sin (juce::MathConstants<float>::twoPi * (lfo + (float) i * 0.125f))), (float) (sizeL - 4));
                 if (read < 0.0f) read += (float) sizeL;
                 const int a = (int) read;
                 const float f = read - (float) a;
@@ -101,14 +116,24 @@ public:
             pos = (pos + 1) % sizeL;
 
             const float m = amount.getNextValue();
-            const std::array<float, 2> out { (y[0] - y[2] + y[4] - y[6]) * 0.8f, (y[1] - y[3] + y[5] - y[7]) * 0.8f };
+            std::array<float, 2> out { (y[0] - y[2] + y[4] - y[6]) * 0.8f, (y[1] - y[3] + y[5] - y[7]) * 0.8f };
+            const float level = std::abs (buffer.getSample (0, s));
+            envelope += (level > envelope ? 0.01f : 0.0002f) * (level - envelope);
+            const float ducked = 1.0f - duck() * juce::jlimit (0.0f, 1.0f, envelope * 5.0f);
+            for (size_t c = 0; c < 2; ++c) out[c] = tilt[c] (out[c]) * ducked;
+            const float mid = 0.5f * (out[0] + out[1]), side = 0.5f * (out[0] - out[1]) * width();
+            out = { mid + side, mid - side };
             for (int c = 0; c < channels; ++c)
                 buffer.setSample (c, s, buffer.getSample (c, s) * (1.0f - 0.4f * m) + out[(size_t) c] * m);
         }
     }
 
 private:
-    Param on, type, size, decay, mix, lowCut, highCut;
+    Param on, type, size, decay, mix, lowCut, highCut, pre, tone, damping, mod, vintage, width, duck;
+    std::array<std::vector<float>, 2> predelay;
+    std::array<Tilt, 2> tilt;
+    float envelope = 0, lfo = 0;
+    int prePos = 0;
     std::array<std::vector<float>, 8> lines;
     std::array<std::vector<float>, 4> diffusers;
     std::array<int, 4> apPos {};
