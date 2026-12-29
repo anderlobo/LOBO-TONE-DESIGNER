@@ -208,7 +208,7 @@ public:
                 scopeCount = 0; scopePeak = {};
             }
         }
-        inPeak = inMax; outPeak = outMax; reduction = -juce::Decibels::gainToDecibels (gr);
+        inPeak = inMax; outPeak = outMax; reduction = juce::jmax (reduction.load(), -juce::Decibels::gainToDecibels (gr));
     }
 
     std::array<std::array<std::atomic<float>, scopeSize>, 2> scope {};

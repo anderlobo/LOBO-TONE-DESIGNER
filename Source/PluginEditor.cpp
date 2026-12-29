@@ -197,7 +197,7 @@ void LoboEditor::timerCallback()
         if (bypassed) vu = { -20.0f, -20.0f };
         canvas.repaint (50, 772, 400, 130);
     }
-    if (echoPanel->isVisible()) echoPanel->refresh();
+    if (echoPanel->isVisible()) { echoPanel->tickMeter(); echoPanel->refresh(); }
     const std::array<float, 2> level { processor.levelL.load(), processor.levelR.load() };
     for (int i = 0; i < 2; ++i)
     {
@@ -307,7 +307,7 @@ struct SettingsBox : juce::Component
         toggle.onClick = [this, changed] { changed (toggle.getToggleState()); };
         addAndMakeVisible (toggle);
         toggle.setBounds (20, 52, 320, 32);
-        setSize (360, 252);
+        setSize (360, 228);
     }
     void paint (juce::Graphics& g) override
     {
@@ -320,8 +320,7 @@ struct SettingsBox : juce::Component
         line ("CREADOR", 104, 18.0f, ui::amber);
         line ("Creado por Anderson El Lobo \xc3\x81lvarez", 132, 19.0f, ui::cream);
         line ("by Ander El Lobo", 160, 16.0f, ui::cream);
-        line ("github.com/anderlobo", 184, 16.0f, ui::cream);
-        line ("LOBO Tone Designer " JucePlugin_VersionString, 218, 14.0f, ui::cream.withAlpha (0.6f));
+        line ("LOBO Tone Designer " JucePlugin_VersionString, 194, 14.0f, ui::cream.withAlpha (0.6f));
     }
     juce::ToggleButton toggle;
 };

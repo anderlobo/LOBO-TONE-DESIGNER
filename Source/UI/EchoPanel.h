@@ -15,19 +15,19 @@ public:
 
         add (new Plate (s, params::echoOn, "POWER", { 270, 34, 130, 44 }), "Enciende o apaga el eco.");
         add (new Plate (s, params::echoSync, "SYNC", { 412, 34, 120, 44 }), "Sincroniza el tiempo con el tempo del DAW.");
-        add (new Plate (s, params::echoFreeze, "FREEZE", { 544, 34, 130, 44 }), "Congela las repeticiónes en un bucle infinito.");
+        add (new Plate (s, params::echoFreeze, "FREEZE", { 544, 34, 130, 44 }), "Congela las repeticiones en un bucle infinito.");
         add (new Plate (s, params::echoReverse, "REVERSE", { 686, 34, 140, 44 }), "Reproduce los ecos al revés.");
         add (new Hotspot ({ 1370, 30, 54, 50 }, [this] { setVisible (false); }, "close"), "Cierra el panel Echo.");
 
         knob (params::echoMix, "ECHO", 140, 250, 64, "Cantidad de eco que se suma a tu sonido.", popupParent);
-        knob (params::echoTime, "TIME", 320, 250, 42, "Tiempo entre repeticiónes: figura musical con Sync, milisegundos sin Sync.", popupParent);
+        knob (params::echoTime, "TIME", 320, 250, 42, "Tiempo entre repeticiones: figura musical con Sync, milisegundos sin Sync.", popupParent);
         knob (params::echoFeedback, "FEEDBACK", 460, 250, 42, "Cuántas veces se repite el eco. Más de 100 % crece hasta saturar.", popupParent);
         auto* kill = new juce::TextButton ("X  KILL");
         kill->onClick = [this] { processor.echo.kill(); };
         kill->setBounds (418, 345, 84, 34);
         kill->setColour (juce::TextButton::buttonColourId, juce::Colour (0xffc3b08a));
         kill->setColour (juce::TextButton::textColourOffId, juce::Colour (0xff1c130a));
-        add (kill, "Borra todas las repeticiónes al instante.");
+        add (kill, "Borra todas las repeticiones al instante.");
         add (new Fader (s, params::echoOffset, 560, 345, 165, BinaryData::cap_ball_png, BinaryData::cap_ball_pngSize),
              "Desfase L/R: arriba acorta el canal R, abajo acorta el canal L.");
         add (new Plate (s, params::echoDotL, "d  L", { 1304, 180, 96, 44 }), "Figura con puntillo en el canal izquierdo.");
@@ -37,7 +37,7 @@ public:
                               params::echoSmooth, params::echoFlux, params::echoGrains, params::echoPitch };
         const char* names[] = { "SCRUB", "WIDTH", "PING", "DUCK", "SMOOTH", "FLUX", "GRAINS", "PITCH" };
         const char* helps[] = { "Mueve el cabezal de lectura, como rascar la cinta. Centro = normal.",
-            "Anchura estéreo de los ecos.", "Ping-pong: las repeticiónes saltan de un lado al otro.",
+            "Anchura estéreo de los ecos.", "Ping-pong: las repeticiones saltan de un lado al otro.",
             "Baja el eco mientras suena la señal original.", "Suaviza los cambios de tiempo, como una cinta al acelerar.",
             "Variación inestable del tiempo, estilo cinta gastada.", "Divide el eco en granos dispersos.",
             "Afina cada repetición en semitonos." };
@@ -116,11 +116,23 @@ public:
         };
         meter (164, processor.echo.inPeak.load());
         meter (1380, processor.echo.outPeak.load());
-        g.setColour (amber); g.setFont (font (16.0f, true));
-        g.drawText ("GR " + juce::String (silent ? 0.0f : std::abs (processor.echo.reduction.load()), 1) + " dB", 1044, 696, 120, 20, juce::Justification::centred);
+        g.setColour (amber); g.setFont (font (18.0f, true));
+        g.drawText ("GR " + juce::String (shownGr, 1) + " dB", 1044, 689, 120, 20, juce::Justification::centred);
+        g.setColour (juce::Colour (0xff0e0a06)); g.fillRoundedRectangle (1050.0f, 710.0f, 108.0f, 7.0f, 3.0f);
+        g.setColour (amber); g.fillRoundedRectangle (1050.0f, 710.0f, 108.0f * juce::jlimit (0.0f, 1.0f, meterGr / 18.0f), 7.0f, 3.0f);
     }
 
     void refresh() { repaint (ox, oy, 1456, 904); }
+
+    // Called 30 times a second: rises in about 0.2 s, falls in about 1 s; the number changes 4 times a second.
+    void tickMeter()
+    {
+        const bool silent = s.getRawParameterValue (params::bypass)->load() > 0.5f;
+        const float now = processor.echo.reduction.exchange (0.0f);
+        const float target = silent ? 0.0f : std::abs (now);
+        meterGr += (target > meterGr ? 0.15f : 0.035f) * (target - meterGr);
+        if (++frames >= 8) { frames = 0; shownGr = meterGr < 0.05f ? 0.0f : meterGr; }
+    }
     void mouseUp (const juce::MouseEvent& e) override
     {
         if (! juce::Rectangle<int> (ox, oy, 1456, 904).contains (e.getPosition())) setVisible (false);
@@ -148,9 +160,9 @@ private:
         }
         return juce::String (juce::roundToInt (fx::Echo::freeSeconds (t, o, c) * 1000.0f)) + " ms";
     }
-    void add (juce::Component* c, const juce::String& help)
+    void add (juce::Component* c, const char* help)
     {
-        c->getProperties().set ("help", help);
+        c->getProperties().set ("help", juce::String::fromUTF8 (help));
         c->setTopLeftPosition (c->getX() + ox, c->getY() + oy);
         if (auto* f = dynamic_cast<Fader*> (c)) { f->y0 += oy; f->y1 += oy; }
         controls.add (c); addAndMakeVisible (c);
@@ -161,13 +173,15 @@ private:
         k->setComponentID (r > 50 ? "capbig" : "cap");
         k->onValueChange = [this] { refresh(); };
         labels.push_back ({ id, name, x, y, r });
-        add (k, juce::String::fromUTF8 (help));
+        add (k, help);
     }
 
     LoboProcessor& processor;
     juce::AudioProcessorValueTreeState& s;
     juce::Image art;
     std::vector<Label> labels;
+    float meterGr = 0.0f, shownGr = 0.0f;
+    int frames = 0;
     juce::OwnedArray<juce::Component> controls;
 };
 }

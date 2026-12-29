@@ -253,8 +253,8 @@ struct Help : juce::Component
     Help() { setInterceptsMouseClicks (false, false); setVisible (false); }
     void show (const juce::String& t, juce::Rectangle<int> target, juce::Rectangle<int> limits)
     {
-        juce::AttributedString a; a.append (t, font (16.0f), cream); a.setJustification (juce::Justification::centred);
-        juce::TextLayout layout; layout.createLayout (a, 250.0f);
+        juce::AttributedString a; a.append (t, font (25.0f), cream); a.setJustification (juce::Justification::centred);
+        juce::TextLayout layout; layout.createLayout (a, 390.0f);
         const int w = (int) layout.getWidth() + 24, h = (int) layout.getHeight() + 14;
         int y = target.getY() - h - 6;
         if (y < limits.getY()) y = target.getBottom() + 6; // no room above
