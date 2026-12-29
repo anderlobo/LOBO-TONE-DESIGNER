@@ -119,7 +119,11 @@ private:
     {
         return id == params::bypass || id == params::inGain || id == params::outGain || id == params::oversample || id == params::hq;
     }
-    void parameterValueChanged (int, float) override { modified = true; }
+    void parameterValueChanged (int index, float) override
+    {
+        if (auto* p = dynamic_cast<juce::AudioProcessorParameterWithID*> (state.processor.getParameters()[index]))
+            if (! keep (p->paramID)) modified = true;
+    }
     void parameterGestureChanged (int, bool) override {}
 
     static std::vector<Preset> factory()

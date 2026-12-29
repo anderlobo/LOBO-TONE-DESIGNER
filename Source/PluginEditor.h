@@ -1,6 +1,6 @@
 #pragma once
 #include "PluginProcessor.h"
-#include "UI/Controls.h"
+#include "UI/EchoPanel.h"
 
 class LoboEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
@@ -34,7 +34,14 @@ private:
     std::array<float, 2> vu { -20.0f, -20.0f };
     juce::String shownName;
     bool shownFavourite = false, ready = false;
-    juce::TooltipWindow tooltips { this, 900 };
+    void updateHelp();
+    void showSettings();
+    std::unique_ptr<ui::EchoPanel> echoPanel;
+    ui::Help help;
+    juce::PropertiesFile settings;
+    juce::Component* hovered = nullptr;
+    juce::uint32 hoverStart = 0;
+    bool helpOn = true, bypassShown = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LoboEditor)
 };

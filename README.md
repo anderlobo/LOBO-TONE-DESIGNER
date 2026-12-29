@@ -18,7 +18,9 @@ GitHub Actions también lo compila en cada `push` (pestaña Actions, artefacto `
 
 ## Uso
 - Clic en la placa de un módulo: controles extra.
-- Clic en el logo: Input, Output, Width y "Acerca de".
+- Clic en el logo: Input, Output y Width.
+- Tornillo junto a TONE: panel Echo.
+- Engranaje: ayuda activada/desactivada y datos del creador.
 - Doble clic en una perilla: valor por defecto.
 - Presets de usuario: `Documentos/LOBO Tone Designer/Presets`.
 

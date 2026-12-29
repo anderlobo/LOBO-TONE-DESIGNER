@@ -12,6 +12,10 @@ ID(distortOn) ID(distortType) ID(distortDrive) ID(distortTone) ID(distortMix) ID
 ID(digitalOn) ID(digitalType) ID(digitalBits) ID(digitalCrush) ID(digitalRate) ID(digitalSmooth) ID(digitalMix)
 ID(spaceOn) ID(spaceType) ID(spaceSize) ID(spaceDecay) ID(spaceMix) ID(spaceLo) ID(spaceHi)
 ID(magneticOn) ID(magneticType) ID(magneticSaturation) ID(magneticWarmth) ID(magneticMix) ID(magneticDropouts) ID(magneticStereo)
+ID(echoOn) ID(echoMix) ID(echoSync) ID(echoTime) ID(echoFeedback) ID(echoOffset) ID(echoDotL) ID(echoDotR)
+ID(echoScrub) ID(echoWidth) ID(echoPing) ID(echoDuck) ID(echoSmooth) ID(echoLoCut) ID(echoHiCut) ID(echoFlux)
+ID(echoGrains) ID(echoPitch) ID(echoReverse) ID(echoFreeze) ID(echoInput) ID(echoVarispeed) ID(echoEqOn)
+ID(echoEqLo) ID(echoEqHi) ID(echoLoShape) ID(echoHiShape) ID(echoComp) ID(echoClip) ID(echoOutput)
 #undef ID
 
 inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
@@ -75,6 +79,23 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     choice (magneticType, "Magnetic Type", { "Tape", "Cassette", "Reel", "VHS" });
     pct (magneticSaturation, "Saturation", 0.35f); pct (magneticWarmth, "Warmth", 0.4f); pct (magneticMix, "Magnetic Mix", 1.0f);
     pct (magneticDropouts, "Dropouts", 0.0f); onOff (magneticStereo, "Magnetic Stereo", false);
+
+    onOff (echoOn, "Echo On", false); pct (echoMix, "Echo", 0.35f);
+    onOff (echoSync, "Echo Sync", true); pct (echoTime, "Echo Time", 0.4f); pct (echoFeedback, "Feedback", 0.4f, 1.1f);
+    unit (echoOffset, "L/R Offset", { -1.0f, 1.0f, 0.01f }, 0.0f, "", 2);
+    onOff (echoDotL, "Dotted L", true); onOff (echoDotR, "Dotted R", true);
+    unit (echoScrub, "Scrub", { -1.0f, 1.0f, 0.01f }, 0.0f, "", 2);
+    pct (echoWidth, "Echo Width", 1.0f, 2.0f); pct (echoPing, "Ping Pong", 0.0f); pct (echoDuck, "Duck", 0.0f);
+    pct (echoSmooth, "Smooth", 0.35f);
+    hz (echoLoCut, "Feedback Low Cut", 120.0f); hz (echoHiCut, "Feedback High Cut", 7000.0f);
+    pct (echoFlux, "Flux", 0.0f); pct (echoGrains, "Grains", 0.0f);
+    unit (echoPitch, "Pitch", { -12.0f, 12.0f, 1.0f }, 0.0f, " st", 0);
+    onOff (echoReverse, "Reverse", false); onOff (echoFreeze, "Freeze", false);
+    db (echoInput, "Echo Input", 24.0f);
+    unit (echoVarispeed, "Varispeed", { -1.0f, 1.0f, 0.01f }, 0.0f, " oct", 2);
+    onOff (echoEqOn, "Echo EQ", false); hz (echoEqLo, "EQ Low Cut", 150.0f); hz (echoEqHi, "EQ High Cut", 8000.0f);
+    choice (echoLoShape, "Low Shape", { "Soft", "Resonant" }); choice (echoHiShape, "High Shape", { "Soft", "Steep" });
+    pct (echoComp, "Compress", 0.0f); onOff (echoClip, "Clip", false); db (echoOutput, "Echo Output", 24.0f);
     return l;
 }
 }

@@ -18,7 +18,7 @@ void LoboProcessor::prepareToPlay (double sampleRate, int block)
     const juce::dsp::ProcessSpec spec { sr, (juce::uint32) maxBlock, (juce::uint32) juce::jmax (1, getTotalNumOutputChannels()) };
 
     noise.prepare (sr); wobble.prepare (sr); distort.prepare (spec);
-    digital.prepare (sr); space.prepare (spec); magnetic.prepare (spec);
+    digital.prepare (sr); space.prepare (spec); magnetic.prepare (spec); echo.prepare (spec);
 
     const int latency = wobble.latency() + distort.latency();
     setLatencySamples (latency);
@@ -102,6 +102,7 @@ void LoboProcessor::processChunk (juce::AudioBuffer<float>& buffer, int n, doubl
     digital.process (buffer, n, magnitude);
     space.process (buffer, n, magnitude);
     magnetic.process (buffer, n, magnitude);
+    echo.process (buffer, n, bpm);
     if (post) noise.process (buffer, dry, n, magnitude);
 
     updateEq (n);

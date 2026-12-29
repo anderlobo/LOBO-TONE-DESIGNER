@@ -5,6 +5,7 @@
 #include "DSP/Digital.h"
 #include "DSP/Space.h"
 #include "DSP/Magnetic.h"
+#include "DSP/Echo.h"
 #include "PresetManager.h"
 
 class LoboProcessor final : public juce::AudioProcessor
@@ -23,7 +24,7 @@ public:
     const juce::String getName() const override   { return "LOBO Tone Designer"; }
     bool acceptsMidi() const override             { return false; }
     bool producesMidi() const override            { return false; }
-    double getTailLengthSeconds() const override  { return 8.0; }
+    double getTailLengthSeconds() const override  { return 30.0; }
     int getNumPrograms() override                 { return 1; }
     int getCurrentProgram() override              { return 0; }
     void setCurrentProgram (int) override         {}
@@ -35,6 +36,7 @@ public:
     juce::AudioProcessorValueTreeState apvts { *this, nullptr, "PARAMS", params::createLayout() };
     PresetManager presets { apvts };
     std::atomic<float> levelL { 0.0f }, levelR { 0.0f }; // output RMS for the VU meters
+    fx::Echo echo { apvts };
 
 private:
     void processChunk (juce::AudioBuffer<float>&, int, double);
