@@ -17,8 +17,8 @@ El VST3 queda en `build/LoboToneDesigner_artefacts/Release/VST3/`. Cópialo a `C
 GitHub Actions también lo compila en cada `push` (pestaña Actions, artefacto `LOBO-Tone-Designer-Windows`).
 
 ## Uso
-- Clic en la placa de un módulo (o en la barra de abajo): todas sus opciones.
-- Barra de señal: arrastra para reordenar; el punto enciende o apaga (Reverse, Chorus y Tremolo se abren ahí).
+- Nueve módulos: arrastra un cuadro para cambiar el orden (se lee de izquierda a derecha y de arriba abajo). Echo va siempre al final.
+- Clic en el nombre de un módulo: todas sus opciones.
 - Clic en el logo: Input, Output y Width.
 - Tornillo junto a TONE: panel Echo.
 - Engranaje: ayuda activada/desactivada y datos del creador.

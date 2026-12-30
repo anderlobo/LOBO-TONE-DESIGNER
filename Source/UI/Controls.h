@@ -96,11 +96,11 @@ struct Bound : juce::Component
 
 struct Selector : Bound // the "<  name  >" windows
 {
-    Selector (juce::AudioProcessorValueTreeState& s, const char* id, int cx, int cy) : Bound (s, id) { setBounds (cx - 112, cy - 16, 224, 32); }
+    Selector (juce::AudioProcessorValueTreeState& s, const char* id, int cx, int cy, int width = 224) : Bound (s, id) { setBounds (cx - width / 2, cy - 15, width, 30); }
     void paint (juce::Graphics& g) override
     {
         g.setColour (amber);
-        g.setFont (font (23.0f));
+        g.setFont (font (getWidth() < 200 ? 20.0f : 23.0f));
         g.drawText (param.getCurrentValueAsText(), getLocalBounds().reduced (34, 0), juce::Justification::centred);
     }
     void mouseUp (const juce::MouseEvent& e) override
@@ -122,9 +122,11 @@ struct Selector : Bound // the "<  name  >" windows
 
 struct Fader : Bound // value 0 sits at y0, value 1 at y1
 {
-    Fader (juce::AudioProcessorValueTreeState& s, const char* id, int cx, int y0In, int y1In, const void* data, int size)
+    Fader (juce::AudioProcessorValueTreeState& s, const char* id, int cx, int y0In, int y1In, const void* data, int size, float scale = 1.0f)
         : Bound (s, id), y0 (y0In), y1 (y1In), cap (juce::ImageCache::getFromMemory (data, size))
     {
+        if (scale < 1.0f)
+            cap = cap.rescaled (juce::roundToInt ((float) cap.getWidth() * scale), juce::roundToInt ((float) cap.getHeight() * scale), juce::Graphics::highResamplingQuality);
         setBounds (cx - 24, juce::jmin (y0, y1) - 22, 48, std::abs (y1 - y0) + 44);
     }
     void paint (juce::Graphics& g) override
@@ -156,7 +158,7 @@ struct Lamp : Bound // on/off button over a lamp painted in the artwork
     {
         const auto c = (centre - getPosition()).toFloat();
         const bool isOn = value > 0.5f;
-        if (lit && ! isOn) { g.setColour (juce::Colour (0xe0231208)); g.fillEllipse (c.x - 14, c.y - 14, 28, 28); }
+        if (lit && ! isOn) { g.setColour (juce::Colour (0xe0231208)); g.fillEllipse (c.x - 12, c.y - 12, 24, 24); }
         if (! lit && isOn) lamp (g, c, 8.0f);
     }
     void mouseUp (const juce::MouseEvent&) override { set (value > 0.5f ? 0.0f : 1.0f); }

@@ -11,7 +11,7 @@ public:
     EchoPanel (LoboProcessor& p, juce::Component* popupParent) : processor (p), s (p.apvts)
     {
         art = juce::ImageCache::getFromMemory (BinaryData::echo_panel_png, BinaryData::echo_panel_pngSize);
-        setBounds (0, 0, 1536, 1100);
+        setBounds (0, 0, 1536, 1180);
 
         add (new Plate (s, params::echoOn, "POWER", { 270, 34, 130, 44 }), "Enciende o apaga el eco.");
         add (new Plate (s, params::echoSync, "SYNC", { 412, 34, 120, 44 }), "Sincroniza el tiempo con el tempo del DAW.");
@@ -142,7 +142,7 @@ public:
         if (! juce::Rectangle<int> (ox, oy, 1456, 904).contains (e.getPosition())) setVisible (false);
     }
 
-    static constexpr int ox = 40, oy = 60;
+    static constexpr int ox = 40, oy = 138;
 
 private:
     struct Label { const char* id; juce::String text; int x, y, r; };

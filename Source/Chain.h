@@ -9,7 +9,8 @@ public:
     using Order = std::array<int, count>;
 
     explicit Chain (juce::AudioProcessorValueTreeState& s) : state (s) { set (defaults()); }
-    static Order defaults() { return { wobble, distort, digital, chorus, tremolo, reverse, space, magnetic, echo, noise }; }
+    static Order defaults() { return { noise, wobble, distort, digital, space, magnetic, chorus, tremolo, reverse, echo }; }
+    static constexpr int slots = count - 1; // the nine boxes; Echo is always last
 
     Order get() const // safe on the audio thread
     {
@@ -18,8 +19,9 @@ public:
         for (auto& m : o) { m = (int) (p & 15u); p >>= 4; }
         return o;
     }
-    void set (const Order& o)
+    void set (Order o)
     {
+        std::stable_partition (o.begin(), o.end(), [] (int m) { return m != echo; });
         uint64_t p = 0;
         for (int i = count - 1; i >= 0; --i) p = (p << 4) | (uint64_t) o[(size_t) i];
         packed = p;

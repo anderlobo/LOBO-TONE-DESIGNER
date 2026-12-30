@@ -70,12 +70,12 @@ inline juce::String helpFor (const juce::String& id)
 class FxPanel : public juce::Component
 {
 public:
-    static constexpr int ox = 148, oy = 200;
+    static constexpr int ox = 148, oy = 290;
 
     FxPanel (LoboProcessor& p, juce::Component* popupParentIn) : s (p.apvts), popupParent (popupParentIn)
     {
         art = juce::ImageCache::getFromMemory (BinaryData::fx_panel_png, BinaryData::fx_panel_pngSize);
-        setBounds (0, 0, 1536, 1100);
+        setBounds (0, 0, 1536, 1180);
     }
 
     void open (const ModuleSpec& m)
@@ -233,99 +233,5 @@ private:
     std::vector<Label> labels;
     std::vector<juce::Rectangle<int>> windows;
     juce::OwnedArray<juce::Component> controls;
-};
-
-// Signal chain at the bottom: drag to reorder, click to open, dot to switch on/off.
-class ChainBar : public juce::Component
-{
-public:
-    std::function<void (const ModuleSpec&)> onOpen;
-
-    explicit ChainBar (LoboProcessor& p) : processor (p)
-    {
-        art = juce::ImageCache::getFromMemory (BinaryData::echo_panel_png, BinaryData::echo_panel_pngSize);
-        setBounds (0, 1024, 1536, 76);
-        setMouseCursor (juce::MouseCursor::DraggingHandCursor);
-        getProperties().set ("help", utf ("Cadena de señal, de izquierda a derecha. Arrastra para reordenar, clic para abrir, punto para encender."));
-    }
-
-    void refresh()
-    {
-        int now = 0;
-        for (auto& m : moduleSpecs()) now = now * 2 + (isOn (m) ? 1 : 0);
-        const auto order = processor.chain.get();
-        if (now != shownState || order != shownOrder) { shownState = now; shownOrder = order; repaint(); }
-    }
-
-    void paint (juce::Graphics& g) override
-    {
-        g.drawImage (art, 0, 0, getWidth(), getHeight(), 30, 700, 1390, 160);
-        g.setColour (cream); g.setFont (font (20.0f));
-        g.drawText (utf ("SEÑAL >"), 8, 0, 96, getHeight(), juce::Justification::centred);
-        const auto order = processor.chain.get();
-        for (int i = 0; i < Chain::count; ++i)
-            if (! (dragging && i == from)) block (g, order[(size_t) i], (float) slotX (i), false);
-        if (dragging)
-        {
-            g.setColour (amber); g.fillRect (slotX (to) + (to > from ? width - 4 : -4), 8, 5, 60);
-            block (g, order[(size_t) from], (float) (mouseX - width / 2), true);
-        }
-    }
-
-    void mouseDown (const juce::MouseEvent& e) override
-    {
-        from = to = slotAt (e.x); dragging = false; mouseX = e.x;
-    }
-    void mouseDrag (const juce::MouseEvent& e) override
-    {
-        if (from < 0 || e.getDistanceFromDragStart() < 8) return;
-        dragging = true; mouseX = e.x;
-        to = juce::jlimit (0, Chain::count - 1, (e.x - start) / width);
-        repaint();
-    }
-    void mouseUp (const juce::MouseEvent& e) override
-    {
-        if (from < 0) return;
-        const auto& spec = moduleSpecs()[(size_t) processor.chain.get()[(size_t) from]];
-        if (dragging)
-        {
-            if (to != from) { processor.chain.move (from, to); processor.presets.setModified(); }
-        }
-        else if (e.x - slotX (from) < 34)
-        {
-            auto* p = processor.apvts.getParameter (spec.power);
-            p->beginChangeGesture(); p->setValueNotifyingHost (p->getValue() > 0.5f ? 0.0f : 1.0f); p->endChangeGesture();
-        }
-        else if (onOpen) onOpen (spec);
-        dragging = false; from = -1;
-        repaint();
-    }
-
-private:
-    static constexpr int start = 108, width = 141;
-    static int slotX (int i) { return start + i * width; }
-    int slotAt (int x) const { return x < start || x >= slotX (Chain::count) ? -1 : (x - start) / width; }
-    bool isOn (const ModuleSpec& m) const { return processor.apvts.getRawParameterValue (m.power)->load() > 0.5f; }
-
-    void block (juce::Graphics& g, int module, float x, bool lifted)
-    {
-        const auto& spec = moduleSpecs()[(size_t) module];
-        const juce::Rectangle<float> r (x + 3.0f, lifted ? 8.0f : 14.0f, (float) width - 6.0f, 48.0f);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffcbb995), 0, r.getY(), juce::Colour (0xff85735a), 0, r.getBottom(), false));
-        g.setOpacity (isOn (spec) ? 1.0f : 0.55f);
-        g.fillRoundedRectangle (r, 6.0f);
-        g.setColour (juce::Colour (0xff1c130a)); g.drawRoundedRectangle (r, 6.0f, 2.0f);
-        const juce::Point<float> dot (r.getX() + 17.0f, r.getCentreY());
-        g.fillEllipse (dot.x - 8, dot.y - 8, 16, 16);
-        if (isOn (spec)) lamp (g, dot, 7.0f);
-        g.setColour (juce::Colour (0xff1c130a)); g.setFont (font (21.0f));
-        g.drawText (spec.name, r.withTrimmedLeft (30.0f), juce::Justification::centred);
-    }
-
-    LoboProcessor& processor;
-    juce::Image art;
-    Chain::Order shownOrder {};
-    int shownState = -1, from = -1, to = -1, mouseX = 0;
-    bool dragging = false;
 };
 }

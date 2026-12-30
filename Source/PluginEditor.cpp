@@ -22,33 +22,31 @@ LoboEditor::LoboEditor (LoboProcessor& p) : AudioProcessorEditor (p), processor 
     auto add = [this] (juce::Component* c) { controls.add (c); canvas.addAndMakeVisible (c); };
     auto knob = [&] (const char* id, int x, int y, int r) { auto* k = new Knob (s, id, x, y, r, &canvas); add (k); return k; };
 
-    knob (params::noiseAmount, 168, 338, 36);   knob (params::noiseTone, 348, 338, 36);
-    knob (params::wobbleAmount, 652, 337, 36);  knob (params::wobbleDepth, 830, 338, 36);
-    knob (params::distortDrive, 1132, 338, 36); knob (params::distortTone, 1298, 338, 36);
-    knob (params::digitalCrush, 168, 616, 36);  knob (params::digitalRate, 341, 619, 36);
-    knob (params::spaceSize, 621, 616, 36);     knob (params::spaceDecay, 769, 616, 36);   knob (params::spaceMix, 915, 616, 36);
-    knob (params::magneticSaturation, 1133, 616, 36); knob (params::magneticWarmth, 1300, 616, 36);
-    knob (params::toneBass, 537, 846, 28);      knob (params::toneLowMid, 643, 845, 28);   knob (params::toneMid, 752, 847, 28);
-    knob (params::toneHighMid, 857, 845, 28);   knob (params::toneTreble, 964, 846, 28);
+    for (int m = 0; m < Chain::slots; ++m)
+    {
+        auto* card = cards.add (new ModuleCard (s, m, &canvas));
+        card->onOpen = [this] (ModuleCard& c) { openModule (moduleSpecs()[(size_t) c.module]); };
+        card->onDragMove = [this] (ModuleCard& c) { layoutCards (true, c.module, slotUnder (c)); };
+        card->onDrop = [this] (ModuleCard& c)
+        {
+            const auto order = processor.chain.get();
+            const int from = (int) (std::find (order.begin(), order.end(), c.module) - order.begin()), to = slotUnder (c);
+            if (from != to) { processor.chain.move (from, to); processor.presets.setModified(); }
+            layoutCards (true);
+        };
+        canvas.addAndMakeVisible (card);
+    }
+    layoutCards (false);
+
+    constexpr int dy = 156; // the bottom strip sits lower than in the first artwork
+    knob (params::toneBass, 537, 846 + dy, 28);      knob (params::toneLowMid, 643, 845 + dy, 28); knob (params::toneMid, 752, 847 + dy, 28);
+    knob (params::toneHighMid, 857, 845 + dy, 28);   knob (params::toneTreble, 964, 846 + dy, 28);
     knob (params::masterMix, 1310, 70, 34);
-    knob (params::magnitude, 1170, 850, 64)->setComponentID ("big");
+    knob (params::magnitude, 1170, 850 + dy, 64)->setComponentID ("big");
 
-    add (new Selector (s, params::noiseType, 264, 250));   add (new Selector (s, params::wobbleType, 754, 251));
-    add (new Selector (s, params::distortType, 1248, 251)); add (new Selector (s, params::digitalType, 264, 534));
-    add (new Selector (s, params::spaceType, 760, 534));   add (new Selector (s, params::magneticType, 1244, 534));
-
-    add (new Fader (s, params::noiseMix, 461, 390, 283, BinaryData::cap_fader_png, BinaryData::cap_fader_pngSize));
-    add (new Fader (s, params::distortType, 1409, 276, 387, BinaryData::cap_ball_png, BinaryData::cap_ball_pngSize));
-    add (new Fader (s, params::digitalBits, 441, 558, 661, BinaryData::cap_ball_png, BinaryData::cap_ball_pngSize));
-    add (new Fader (s, params::magneticType, 1401, 561, 665, BinaryData::cap_ball_png, BinaryData::cap_ball_pngSize));
-
-    add (new Lamp (s, params::noiseOn, 76, 199, true));      add (new Lamp (s, params::wobbleOn, 576, 199, true));
-    add (new Lamp (s, params::distortOn, 1064, 199, true));  add (new Lamp (s, params::digitalOn, 76, 487, true));
-    add (new Lamp (s, params::spaceOn, 576, 487, true));     add (new Lamp (s, params::magneticOn, 1064, 487, true));
-    add (new Lamp (s, params::wobbleSync, 949, 283, true, { 920, 268, 60, 80 }));
-    add (new Lamp (s, params::bypass, 1339, 790, true, { 1312, 762, 186, 56 }));
-    add (new Lamp (s, params::oversample, 1340, 851, false, { 1312, 823, 186, 56 }));
-    add (new Lamp (s, params::hq, 1340, 912, false, { 1312, 884, 186, 56 }));
+    add (new Lamp (s, params::bypass, 1339, 790 + dy, true, { 1312, 762 + dy, 186, 56 }));
+    add (new Lamp (s, params::oversample, 1340, 851 + dy, false, { 1312, 823 + dy, 186, 56 }));
+    add (new Lamp (s, params::hq, 1340, 912 + dy, false, { 1312, 884 + dy, 186, 56 }));
 
     auto& presets = processor.presets;
     add (new Hotspot ({ 546, 50, 42, 54 }, [&presets] { presets.step (-1); }, "Previous preset"));
@@ -57,14 +55,6 @@ LoboEditor::LoboEditor (LoboProcessor& p) : AudioProcessorEditor (p), processor 
     add (new Hotspot ({ 1017, 54, 48, 46 }, [this] { askPresetName(); }, "Save preset"));
     add (new Hotspot ({ 1085, 54, 48, 46 }, [this] { processor.presets.toggleFavourite(); canvas.repaint(); }, "Favourite"));
 
-    // Module name plates open the page with every option of that module.
-    auto plate = [&] (juce::Rectangle<int> r, int module)
-    {
-        add (new Hotspot (r, [this, module] { openModule (moduleSpecs()[(size_t) module]); }, moduleSpecs()[(size_t) module].name));
-    };
-    plate ({ 104, 178, 156, 38 }, Chain::noise);    plate ({ 606, 178, 184, 38 }, Chain::wobble);
-    plate ({ 1094, 178, 188, 38 }, Chain::distort); plate ({ 104, 466, 172, 38 }, Chain::digital);
-    plate ({ 606, 466, 144, 38 }, Chain::space);    plate ({ 1096, 466, 190, 38 }, Chain::magnetic);
     add (new Hotspot ({ 70, 16, 440, 122 }, [this]
     {
         showExtras ({ 70, 16, 440, 122 }, "INPUT / OUTPUT", { params::inGain, params::outGain, params::width });
@@ -74,10 +64,7 @@ LoboEditor::LoboEditor (LoboProcessor& p) : AudioProcessorEditor (p), processor 
     add (new Hotspot ({ 1142, 54, 48, 46 }, [this] { showSettings(); }, "settings"));
     // the screw next to TONE opens the Echo panel
     echoPanel = std::make_unique<EchoPanel> (processor, &canvas);
-    add (new Hotspot ({ 830, 738, 42, 42 }, [this] { openModule (moduleSpecs()[Chain::echo]); }, "echo"));
-    chainBar = std::make_unique<ChainBar> (processor);
-    chainBar->onOpen = [this] (const ModuleSpec& m) { openModule (m); };
-    canvas.addAndMakeVisible (*chainBar);
+    add (new Hotspot ({ 830, 894, 42, 42 }, [this] { openModule (moduleSpecs()[Chain::echo]); }, "echo"));
     fxPanel = std::make_unique<FxPanel> (processor, &canvas);
     canvas.addChildComponent (*fxPanel);
     canvas.addChildComponent (*echoPanel);
@@ -85,29 +72,14 @@ LoboEditor::LoboEditor (LoboProcessor& p) : AudioProcessorEditor (p), processor 
 
     // Help texts, matched by position (same order everywhere on the artwork).
     const std::pair<juce::Point<int>, const char*> texts[] = {
-        { { 168, 338 }, "Noise Amount: cantidad de ruido de fondo." }, { { 348, 338 }, "Noise Tone: ruido más oscuro o más brillante." },
-        { { 461, 340 }, "Noise Mix: mezcla del ruido." }, { { 652, 337 }, "Wobble Amount: intensidad de la desafinación de cinta." },
-        { { 830, 338 }, "Wobble Depth: profundidad del movimiento." }, { { 949, 308 }, "Sync: ajusta la velocidad del wobble al tempo." },
-        { { 1132, 338 }, "Drive: cantidad de distorsión." }, { { 1298, 338 }, "Distort Tone: brillo de la distorsión." },
-        { { 1409, 331 }, "Tipo de distorsión: Tube, Tape, Pre o Fuzz." }, { { 168, 616 }, "Crush: reduce la resolución en bits." },
-        { { 341, 619 }, "Rate: baja la frecuencia de muestreo." }, { { 441, 609 }, "Bits: 12, 8, 6 o 4." },
-        { { 621, 616 }, "Size: tamaño de la sala." }, { { 769, 616 }, "Decay: duración de la cola." }, { { 915, 616 }, "Mix: cantidad de reverb." },
-        { { 1133, 616 }, "Saturation: saturación de cinta." }, { { 1300, 616 }, "Warmth: recorta agudos para dar calidez." },
-        { { 1401, 613 }, "Tipo de cinta: Tape, Cassette, Reel o VHS." }, { { 537, 846 }, "Bass: graves (100 Hz)." },
-        { { 643, 845 }, "Low Mid: medios graves (300 Hz)." }, { { 752, 847 }, "Mid: medios (1 kHz)." },
-        { { 857, 845 }, "High Mid: medios agudos (3,5 kHz)." }, { { 964, 846 }, "Treble: agudos (9 kHz)." },
-        { { 1310, 70 }, "Mix general: sonido original frente a procesado." }, { { 1170, 850 }, "Magnitude: intensidad de todos los módulos." },
-        { { 264, 250 }, "Tipo de ruido." }, { { 754, 251 }, "Tipo de wobble." }, { { 1248, 251 }, "Tipo de distorsión." },
-        { { 264, 534 }, "Tipo de efecto digital." }, { { 760, 534 }, "Tipo de reverb." }, { { 1244, 534 }, "Tipo de cinta." },
-        { { 76, 199 }, "Enciende o apaga Noise." }, { { 576, 199 }, "Enciende o apaga Wobble." }, { { 1064, 199 }, "Enciende o apaga Distort." },
-        { { 76, 487 }, "Enciende o apaga Digital." }, { { 576, 487 }, "Enciende o apaga Space." }, { { 1064, 487 }, "Enciende o apaga Magnetic." },
-        { { 1405, 790 }, "Bypass: oye la señal sin efecto." }, { { 1405, 851 }, "Oversample: menos aliasing en la distorsión." },
-        { { 1405, 912 }, "HQ: oversampling 4x (usa más CPU)." }, { { 567, 77 }, "Preset anterior." }, { { 967, 77 }, "Preset siguiente." },
-        { { 767, 77 }, "Lista de presets." }, { { 1041, 77 }, "Guardar preset." }, { { 1109, 77 }, "Marcar como favorito." },
-        { { 1166, 77 }, "Configuración." }, { { 851, 759 }, "Echo: abre el panel de eco." },
-        { { 182, 197 }, "Más controles de Noise." }, { { 698, 197 }, "Más controles de Wobble." }, { { 1188, 197 }, "Más controles de Distort." },
-        { { 190, 485 }, "Más controles de Digital." }, { { 678, 485 }, "Más controles de Space." }, { { 1191, 485 }, "Más controles de Magnetic." },
-        { { 290, 77 }, "Input, Output y Width." } };
+        { { 537, 1002 }, "Bass: graves (100 Hz)." }, { { 643, 1001 }, "Low Mid: medios graves (300 Hz)." },
+        { { 752, 1003 }, "Mid: medios (1 kHz)." }, { { 857, 1001 }, "High Mid: medios agudos (3,5 kHz)." },
+        { { 964, 1002 }, "Treble: agudos (9 kHz)." }, { { 1310, 70 }, "Mix general: sonido original frente a procesado." },
+        { { 1170, 1006 }, "Magnitude: intensidad de los módulos." }, { { 1405, 946 }, "Bypass: oye la señal sin efecto." },
+        { { 1405, 1007 }, "Oversample: menos aliasing en la distorsión." }, { { 1405, 1068 }, "HQ: oversampling 4x (usa más CPU)." },
+        { { 567, 77 }, "Preset anterior." }, { { 967, 77 }, "Preset siguiente." }, { { 767, 77 }, "Lista de presets." },
+        { { 1041, 77 }, "Guardar preset." }, { { 1109, 77 }, "Marcar como favorito." }, { { 1166, 77 }, "Configuración." },
+        { { 851, 915 }, "Echo: abre el panel de eco (va al final de la señal)." }, { { 290, 77 }, "Input, Output y Width." } };
     for (auto* c : controls)
         for (auto& [point, text] : texts)
             if (c->getBounds().getCentre().getDistanceFrom (point) < 8)
@@ -116,7 +88,7 @@ LoboEditor::LoboEditor (LoboProcessor& p) : AudioProcessorEditor (p), processor 
     setResizable (true, true);
     setResizeLimits (artW / 2, artH / 2, artW, artH);
     getConstrainer()->setFixedAspectRatio ((double) artW / artH);
-    const int w = juce::jlimit (artW / 2, artW, (int) s.state.getProperty ("uiWidth", 1152));
+    const int w = juce::jlimit (artW / 2, artW, (int) s.state.getProperty ("uiWidth", 1040));
     setSize (w, w * artH / artW);
     ready = true;
     startTimerHz (30);
@@ -157,16 +129,16 @@ void LoboEditor::paintCanvas (juce::Graphics& g)
         for (int k = 1; k < 8; ++k)
             if (vu[(size_t) i] > scale[k - 1][0])
                 angle = juce::jmap (juce::jmin (vu[(size_t) i], scale[k][0]), scale[k - 1][0], scale[k][0], scale[k - 1][1], scale[k][1]);
-        const juce::Point<float> pivot (i == 0 ? 148.0f : 349.0f, 898.0f);
+        const juce::Point<float> pivot (i == 0 ? 148.0f : 349.0f, 1054.0f);
         juce::Graphics::ScopedSaveState save (g);
-        g.reduceClipRegion (i == 0 ? 62 : 262, 786, 174, 106);
+        g.reduceClipRegion (i == 0 ? 62 : 262, 942, 174, 106);
         g.setColour (juce::Colour (0xff1a0d04));
         g.drawLine ({ pivot, pivot.getPointOnCircumference (96.0f, juce::degreesToRadians (angle)) }, 2.6f);
     }
     if (bypassShown) // meters switched off
     {
         g.setColour (juce::Colour (0xdd0c0703));
-        for (float x : { 55.0f, 255.0f }) g.fillRoundedRectangle (x, 778.0f, 185.0f, 120.0f, 14.0f);
+        for (float x : { 55.0f, 255.0f }) g.fillRoundedRectangle (x, 934.0f, 185.0f, 120.0f, 14.0f);
     }
 
     // gear button
@@ -179,26 +151,27 @@ void LoboEditor::paintCanvas (juce::Graphics& g)
 
     // Echo screw
     const auto screw = juce::ImageCache::getFromMemory (BinaryData::screw_png, BinaryData::screw_pngSize);
-    ui::lamp (g, { 851.0f, 759.0f }, 12.0f);
-    g.drawImage (screw, { 833.0f, 741.0f, 36.0f, 36.0f });
+    ui::lamp (g, { 851.0f, 915.0f }, 12.0f);
+    g.drawImage (screw, { 833.0f, 897.0f, 36.0f, 36.0f });
     g.setColour (juce::Colour (0xffc3b08a));
-    g.fillRoundedRectangle (873.0f, 746.0f, 58.0f, 27.0f, 4.0f);
+    g.fillRoundedRectangle (873.0f, 902.0f, 58.0f, 27.0f, 4.0f);
     g.setColour (juce::Colour (0xff1c130a));
-    g.drawRoundedRectangle (873.0f, 746.0f, 58.0f, 27.0f, 4.0f, 2.0f);
+    g.drawRoundedRectangle (873.0f, 902.0f, 58.0f, 27.0f, 4.0f, 2.0f);
     g.setFont (ui::font (19.0f));
-    g.drawText ("ECHO", 873, 746, 58, 27, juce::Justification::centred);
+    g.drawText ("ECHO", 873, 902, 58, 27, juce::Justification::centred);
 }
 
 void LoboEditor::timerCallback()
 {
     updateHelp();
-    chainBar->refresh();
+    if (processor.chain.get() != placed && ! std::any_of (cards.begin(), cards.end(), [] (auto* c) { return c->isBeingDragged(); }))
+        layoutCards (true);
     const bool bypassed = processor.apvts.getRawParameterValue (params::bypass)->load() > 0.5f;
     if (bypassed != bypassShown)
     {
         bypassShown = bypassed;
         if (bypassed) vu = { -20.0f, -20.0f };
-        canvas.repaint (50, 772, 400, 130);
+        canvas.repaint (50, 928, 400, 130);
     }
     if (echoPanel->isVisible()) { echoPanel->tickMeter(); echoPanel->refresh(); }
     const std::array<float, 2> level { processor.levelL.load(), processor.levelR.load() };
@@ -209,7 +182,7 @@ void LoboEditor::timerCallback()
         if (std::abs (next - vu[(size_t) i]) > 0.02f)
         {
             vu[(size_t) i] = next;
-            canvas.repaint (i == 0 ? 62 : 262, 786, 174, 106);
+            canvas.repaint (i == 0 ? 62 : 262, 942, 174, 106);
         }
     }
 
@@ -284,6 +257,36 @@ void LoboEditor::showExtras (juce::Rectangle<int> from, const juce::String& titl
     auto content = std::make_unique<ui::Extras> (processor.apvts, title, ids, footer);
     content->setLookAndFeel (&look);
     juce::CallOutBox::launchAsynchronously (std::move (content), getLocalArea (&canvas, from), this);
+}
+
+int LoboEditor::slotUnder (const ui::ModuleCard& card)
+{
+    int best = 0;
+    for (int i = 1; i < Chain::slots; ++i)
+        if (card.getPosition().getDistanceFrom (ui::ModuleCard::slot (i)) < card.getPosition().getDistanceFrom (ui::ModuleCard::slot (best)))
+            best = i;
+    return best;
+}
+
+// Puts every box in its place; while dragging, the others make room for the moving one.
+void LoboEditor::layoutCards (bool animate, int dragged, int target)
+{
+    placed = processor.chain.get();
+    std::vector<int> order (placed.begin(), placed.begin() + Chain::slots);
+    if (dragged >= 0)
+    {
+        order.erase (std::find (order.begin(), order.end(), dragged));
+        order.insert (order.begin() + target, dragged);
+    }
+    auto& animator = juce::Desktop::getInstance().getAnimator();
+    for (int i = 0; i < Chain::slots; ++i)
+    {
+        auto* card = cards[order[(size_t) i]];
+        if (card->module == dragged) continue;
+        const auto bounds = card->getBounds().withPosition (ui::ModuleCard::slot (i));
+        if (! animate) card->setBounds (bounds);
+        else if (animator.getComponentDestination (card) != bounds) animator.animateComponent (card, bounds, 1.0f, 140, false, 1.0, 1.0);
+    }
 }
 
 void LoboEditor::openModule (const ui::ModuleSpec& m)
