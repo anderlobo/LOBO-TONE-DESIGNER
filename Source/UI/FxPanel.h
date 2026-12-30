@@ -62,6 +62,7 @@ inline juce::String helpFor (const juce::String& id)
         { "treMode", "Suave, vibey, gated, paneo o armónico." }, { "treDiv", "Figura musical (con Sync)." }, { "treShape", "Forma de la onda." },
         { "trePattern", "Patrón del modo Gated." }, { "treSync", "Sigue el tempo." }, { "treRate", "Velocidad sin Sync." }, { "treDepth", "Intensidad." },
         { "treSmooth", "Suaviza los cortes." }, { "trePhase", "Desfase entre izquierda y derecha." }, { "treMix", "Mezcla." } };
+    if (id.endsWith ("On")) return utf ("Encender / apagar (On/Off).");
     const auto it = text.find (id);
     return it == text.end() ? juce::String() : utf (it->second);
 }
@@ -189,7 +190,7 @@ private:
         {
             const juce::String name (id);
             if (name.endsWith ("Mix") || name.endsWith ("Lo") || name.endsWith ("Hi") || name.endsWith ("Width") || name == "digitalPre") continue;
-            s.getParameter (id)->setValueNotifyingHost (0.1f + 0.65f * random.nextFloat());
+            s.getParameter (id)->setValueNotifyingHost (name == "noiseAmount" ? 0.04f + 0.11f * random.nextFloat() : 0.1f + 0.65f * random.nextFloat());
         }
         repaint();
     }

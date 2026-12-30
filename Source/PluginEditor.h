@@ -23,6 +23,7 @@ private:
     void paintCanvas (juce::Graphics&);
     void timerCallback() override;
     void showPresetMenu();
+    void showGenerator();
     void askPresetName();
     void showExtras (juce::Rectangle<int>, const juce::String&, const juce::StringArray&, const juce::String& footer = {});
 

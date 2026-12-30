@@ -55,9 +55,9 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     db (toneBass, "Bass", 12.0f); db (toneLowMid, "Low Mid", 12.0f); db (toneMid, "Mid", 12.0f);
     db (toneHighMid, "High Mid", 12.0f); db (toneTreble, "Treble", 12.0f);
 
-    onOff (noiseOn, "Noise On", true);
+    onOff (noiseOn, "Noise On", false);
     choice (noiseType, "Noise Type", { "Vinyl", "Vinyl Dirty", "Tape", "Cassette", "VHS", "Ambient", "Rain", "Radio", "Hum 60 Hz", "Static", "Projector", "Wind", "Ocean", "Digital Hiss" });
-    pct (noiseAmount, "Noise Amount", 0.35f); pct (noiseTone, "Noise Tone", 0.5f); pct (noiseMix, "Noise Mix", 0.5f);
+    pct (noiseAmount, "Noise Amount", 0.1f); pct (noiseTone, "Noise Tone", 0.5f); pct (noiseMix, "Noise Mix", 0.5f);
     pct (noiseDucking, "Noise Ducking", 0.3f);
 
     onOff (wobbleOn, "Wobble On", true);

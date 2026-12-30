@@ -143,6 +143,21 @@ struct Fader : Bound // value 0 sits at y0, value 1 at y1
         attachment.setValueAsPartOfGesture (param.convertFrom0to1 (v));
     }
     void mouseUp (const juce::MouseEvent&) override { attachment.endGesture(); }
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel) override
+    {
+        const float turn = wheel.deltaY * (wheel.isReversed ? -1.0f : 1.0f);
+        const float direction = y1 < y0 ? 1.0f : -1.0f; // wheel up always moves the handle up
+        const int steps = param.getNumSteps();
+        if (steps < 10) // switches: one position per notch (touchpads add up small moves)
+        {
+            travelled += turn * direction;
+            if (std::abs (travelled) < 0.08f) return;
+            set (value + (travelled > 0 ? 1.0f : -1.0f) / (float) (steps - 1));
+            travelled = 0.0f;
+        }
+        else set (value + turn * direction * 0.35f);
+    }
+    float travelled = 0.0f;
     int y0, y1;
     juce::Image cap;
 };
@@ -218,6 +233,14 @@ struct Range : juce::Component
         (draggingHi ? hiAttach : loAttach).setValueAsPartOfGesture (p.convertFrom0to1 (v));
     }
     void mouseUp (const juce::MouseEvent&) override { (draggingHi ? hiAttach : loAttach).endGesture(); }
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
+    {
+        const bool high = std::abs ((float) e.x - px (hi)) < std::abs ((float) e.x - px (lo)); // nearest thumb
+        auto& p = high ? hi : lo;
+        float v = p.getValue() + wheel.deltaY * (wheel.isReversed ? -1.0f : 1.0f) * 0.2f;
+        v = juce::jlimit (0.0f, 1.0f, high ? juce::jmax (v, lo.getValue()) : juce::jmin (v, hi.getValue()));
+        (high ? hiAttach : loAttach).setValueAsCompleteGesture (p.convertFrom0to1 (v));
+    }
     juce::RangedAudioParameter &lo, &hi;
     juce::ParameterAttachment loAttach, hiAttach;
     bool draggingHi = false;
@@ -255,6 +278,7 @@ struct Help : juce::Component
     Help() { setInterceptsMouseClicks (false, false); setVisible (false); }
     void show (const juce::String& t, juce::Rectangle<int> target, juce::Rectangle<int> limits)
     {
+        if (t.isEmpty()) { setVisible (false); return; }
         juce::AttributedString a; a.append (t, font (25.0f), cream); a.setJustification (juce::Justification::centred);
         juce::TextLayout layout; layout.createLayout (a, 390.0f);
         const int w = (int) layout.getWidth() + 24, h = (int) layout.getHeight() + 14;

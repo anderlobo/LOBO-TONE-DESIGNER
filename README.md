@@ -19,6 +19,8 @@ GitHub Actions también lo compila en cada `push` (pestaña Actions, artefacto `
 ## Uso
 - Nueve módulos: arrastra un cuadro para cambiar el orden (se lee de izquierda a derecha y de arriba abajo). Echo va siempre al final.
 - Clic en el nombre de un módulo: todas sus opciones.
+- Botón con clave de sol: Generador de ideas.
+- La rueda del ratón mueve perillas y deslizadores.
 - Clic en el logo: Input, Output y Width.
 - Tornillo junto a TONE: panel Echo.
 - Engranaje: ayuda activada/desactivada y datos del creador.

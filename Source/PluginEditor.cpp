@@ -61,7 +61,8 @@ LoboEditor::LoboEditor (LoboProcessor& p) : AudioProcessorEditor (p), processor 
     }, "Input, output and about"));
 
     // gear button (settings) next to the heart
-    add (new Hotspot ({ 1142, 54, 48, 46 }, [this] { showSettings(); }, "settings"));
+    add (new Hotspot ({ 1440, 54, 48, 46 }, [this] { showSettings(); }, "settings"));
+    add (new Hotspot ({ 1142, 54, 48, 46 }, [this] { showGenerator(); }, "generator"));
     // the screw next to TONE opens the Echo panel
     echoPanel = std::make_unique<EchoPanel> (processor, &canvas);
     add (new Hotspot ({ 830, 894, 42, 42 }, [this] { openModule (moduleSpecs()[Chain::echo]); }, "echo"));
@@ -78,7 +79,7 @@ LoboEditor::LoboEditor (LoboProcessor& p) : AudioProcessorEditor (p), processor 
         { { 1170, 1006 }, "Magnitude: intensidad de los módulos." }, { { 1405, 946 }, "Bypass: oye la señal sin efecto." },
         { { 1405, 1007 }, "Oversample: menos aliasing en la distorsión." }, { { 1405, 1068 }, "HQ: oversampling 4x (usa más CPU)." },
         { { 567, 77 }, "Preset anterior." }, { { 967, 77 }, "Preset siguiente." }, { { 767, 77 }, "Lista de presets." },
-        { { 1041, 77 }, "Guardar preset." }, { { 1109, 77 }, "Marcar como favorito." }, { { 1166, 77 }, "Configuración." },
+        { { 1041, 77 }, "Guardar preset." }, { { 1109, 77 }, "Marcar como favorito." }, { { 1464, 77 }, "Configuración." }, { { 1166, 77 }, "Generador de ideas." },
         { { 851, 915 }, "Echo: abre el panel de eco (va al final de la señal)." }, { { 290, 77 }, "Input, Output y Width." } };
     for (auto* c : controls)
         for (auto& [point, text] : texts)
@@ -141,13 +142,29 @@ void LoboEditor::paintCanvas (juce::Graphics& g)
         for (float x : { 55.0f, 255.0f }) g.fillRoundedRectangle (x, 934.0f, 185.0f, 120.0f, 14.0f);
     }
 
-    // gear button
-    g.setColour (juce::Colour (0xffc3ae86)); g.fillRoundedRectangle (1143.0f, 55.0f, 46.0f, 45.0f, 7.0f);
-    g.setColour (juce::Colour (0xff2a1c0e)); g.drawRoundedRectangle (1143.0f, 55.0f, 46.0f, 45.0f, 7.0f, 3.0f);
-    const juce::Point<float> gear (1166.0f, 77.5f);
+    // gear and idea-generator buttons, in the style of the artwork's metal keys
+    for (float x : { 1143.0f, 1441.0f })
+    {
+        g.setColour (juce::Colour (0xffc3ae86)); g.fillRoundedRectangle (x, 55.0f, 46.0f, 45.0f, 7.0f);
+        g.setColour (juce::Colour (0xff2a1c0e)); g.drawRoundedRectangle (x, 55.0f, 46.0f, 45.0f, 7.0f, 3.0f);
+    }
+    const juce::Point<float> gear (1464.0f, 77.5f);
     for (int t = 0; t < 8; ++t)
         g.drawLine ({ gear.getPointOnCircumference (7.0f, (float) t * 0.7854f), gear.getPointOnCircumference (14.0f, (float) t * 0.7854f) }, 5.0f);
     g.drawEllipse (gear.x - 7.0f, gear.y - 7.0f, 14.0f, 14.0f, 4.5f);
+
+    juce::Path clef; // treble clef
+    clef.startNewSubPath (-4.0f, 14.0f);
+    clef.cubicTo (-5.0f, 20.0f, 4.0f, 21.0f, 3.5f, 14.0f);
+    clef.lineTo (-1.5f, -10.0f);
+    clef.cubicTo (-4.0f, -19.0f, 5.0f, -23.0f, 5.0f, -14.0f);
+    clef.cubicTo (5.0f, -6.0f, -10.0f, -3.0f, -9.0f, 5.0f);
+    clef.cubicTo (-8.0f, 13.0f, 10.0f, 13.0f, 9.0f, 4.0f);
+    clef.cubicTo (8.0f, -3.0f, -4.0f, -2.0f, -3.0f, 4.0f);
+    clef.quadraticTo (-2.0f, 8.0f, 2.0f, 7.0f);
+    g.strokePath (clef, juce::PathStrokeType (2.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
+                  juce::AffineTransform::scale (0.95f).translated (1166.0f, 78.0f));
+    g.fillEllipse (1160.0f, 89.0f, 6.0f, 6.0f);
 
     // Echo screw
     const auto screw = juce::ImageCache::getFromMemory (BinaryData::screw_png, BinaryData::screw_pngSize);
@@ -209,11 +226,6 @@ void LoboEditor::showPresetMenu()
     for (size_t i = 0; i < bank.size(); ++i)
         if (presets.isFavourite (bank[i].name))
             favourites.addItem ((int) i + 1, bank[i].name, true, bank[i].name == presets.currentName());
-    juce::PopupMenu ideas;
-    const auto vibes = PresetManager::vibes();
-    for (int i = 0; i < vibes.size(); ++i) ideas.addItem (2000 + i, vibes[i]);
-    menu.addSubMenu ("Generar idea", ideas);
-    menu.addSeparator();
     menu.addSubMenu ("Favourites", favourites, favourites.getNumItems() > 0);
 
     for (auto& category : categories)
@@ -233,10 +245,27 @@ void LoboEditor::showPresetMenu()
         [safe] (int r)
         {
             if (safe == nullptr || r == 0) return;
-            if (r >= 2000)      safe->processor.presets.generate (r - 2000);
-            else if (r == 1001) safe->askPresetName();
+            if (r == 1001)      safe->askPresetName();
             else if (r == 1002) safe->processor.presets.deleteCurrent();
             else                safe->processor.presets.load (r - 1);
+        });
+}
+
+void LoboEditor::showGenerator()
+{
+    juce::PopupMenu menu;
+    menu.addSectionHeader ("Generador de ideas");
+    const auto names = PresetManager::vibes();
+    menu.addItem (100, juce::String::fromUTF8 ("Sorpréndeme"));
+    menu.addSeparator();
+    for (int i = 0; i < names.size(); ++i) menu.addItem (i + 1, names[i]);
+
+    juce::Component::SafePointer<LoboEditor> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (canvas.localAreaToGlobal (juce::Rectangle<int> (1142, 54, 48, 46))),
+        [safe, count = names.size()] (int r)
+        {
+            if (safe == nullptr || r == 0) return;
+            safe->processor.presets.generate (r == 100 ? juce::Random::getSystemRandom().nextInt (count) : r - 1);
         });
 }
 
@@ -356,5 +385,5 @@ void LoboEditor::showSettings()
         safe->settings.saveIfNeeded();
     });
     box->setLookAndFeel (&look);
-    juce::CallOutBox::launchAsynchronously (std::move (box), getLocalArea (&canvas, juce::Rectangle<int> (1142, 54, 48, 46)), this);
+    juce::CallOutBox::launchAsynchronously (std::move (box), getLocalArea (&canvas, juce::Rectangle<int> (1440, 54, 48, 46)), this);
 }
