@@ -18,23 +18,25 @@ public:
         amount.reset (sr, 0.03);
         reset();
     }
-    void reset() { lp.reset(); dc = {}; bump = {}; gain = { 1, 1 }; target = { 1, 1 }; counter = {}; }
+    void reset() { lp.reset(); dc = {}; bump = {}; gain = { 1, 1 }; target = { 1, 1 }; counter = {}; thin = {}; }
 
     void process (Buffer& buffer, int n, float magnitude)
     {
         amount.setTargetValue (on.on() ? mix() * juce::jmin (1.0f, magnitude * 4.0f) : 0.0f);
         if (! amount.isSmoothing() && amount.getTargetValue() <= 0.0f) return;
 
-        const auto t = (size_t) juce::jlimit (0, 3, type.index()); // Tape, Cassette, Reel, VHS
-        const float bumpHz = std::array<float, 4> { 90, 120, 60, 150 }[t];
-        const float bumpAmt = std::array<float, 4> { 0.30f, 0.20f, 0.20f, 0.12f }[t] * magnitude * head() * 2.0f;
-        const float open = std::array<float, 4> { 18000, 13000, 20000, 10000 }[t];
-        const float dark = std::array<float, 4> { 6000, 4000, 10000, 3200 }[t];
-        const float dropScale = std::array<float, 4> { 0.7f, 1.2f, 0.4f, 1.8f }[t];
+        const auto t = (size_t) juce::jlimit (0, 9, type.index()); // order of the Magnetic Type parameter
+        const float bumpHz = std::array<float, 10> { 90, 120, 60, 150, 250, 400, 110, 130, 80, 300 }[t];
+        const float bumpAmt = std::array<float, 10> { 0.30f, 0.20f, 0.20f, 0.12f, 0.35f, 0.45f, 0.30f, 0.20f, 0.25f, 0.30f }[t] * magnitude * head() * 2.0f;
+        const float open = std::array<float, 10> { 18000, 13000, 20000, 10000, 6000, 4500, 12000, 9000, 14000, 5000 }[t];
+        const float dark = std::array<float, 10> { 6000, 4000, 10000, 3200, 2800, 2000, 4500, 2500, 5000, 2600 }[t];
+        const float dropScale = std::array<float, 10> { 0.7f, 1.2f, 0.4f, 1.8f, 1.5f, 1.0f, 1.0f, 3.5f, 0.6f, 0.8f }[t];
         const float cutoff = open * std::pow (dark / open, warmth() * magnitude) * (1.0f - 0.5f * age() * magnitude);
         lp.setCutoffFrequency (juce::jmin (cutoff, (float) sr * 0.45f));
 
-        const float drive = 1.0f + 3.0f * saturation() * magnitude;
+        const float drive = 1.0f + 3.0f * saturation() * magnitude * std::array<float, 10> { 1, 1, 1, 1, 1.5f, 1.8f, 1.3f, 1.6f, 0.8f, 1.4f }[t];
+        const float thinHz = std::array<float, 10> { 0, 0, 0, 0, 300, 500, 0, 0, 60, 280 }[t];
+        const float thinK = onePole (juce::jmax (1.0f, thinHz), sr);
         const float makeup = 1.0f / std::pow (drive, 0.7f);
         const float bias = std::tanh (0.1f);
         const float lowK = onePole (bumpHz * 1.6f, sr), subK = onePole (bumpHz * 0.5f, sr), ramp = onePole (25.0f, sr);
@@ -68,6 +70,7 @@ public:
                 float x = in + (rng.nextFloat() * 2.0f - 1.0f) * noise + (bump[j][0] - bump[j][1]) * bumpAmt;
                 x = (std::tanh (x * drive + 0.1f) - bias) * makeup;
                 x = lp.processSample (c, dc[j] (x, r)) * gain[j];
+                if (thinHz > 0.0f) { thin[j] += thinK * (x - thin[j]); x -= thin[j]; }
                 buffer.setSample (c, i, dry + (x - dry) * m);
             }
         }
@@ -77,6 +80,7 @@ private:
     Param on, type, saturation, warmth, mix, dropouts, stereo, hiss, head, crosstalk, age;
     juce::dsp::StateVariableTPTFilter<float> lp;
     std::array<DcBlock, 2> dc;
+    std::array<float, 2> thin {};
     std::array<std::array<float, 2>, 2> bump {};
     std::array<float, 2> gain { 1, 1 }, target { 1, 1 };
     std::array<int, 2> counter {};

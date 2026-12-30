@@ -28,7 +28,7 @@ public:
         for (auto& l : lines) std::fill (l.begin(), l.end(), 0.0f);
         for (auto& d : diffusers) std::fill (d.begin(), d.end(), 0.0f);
         for (auto& p : predelay) std::fill (p.begin(), p.end(), 0.0f);
-        tilt = {}; envelope = lfo = 0.0f; prePos = 0;
+        tilt = {}; envelope = lfo = gateGain = 0.0f; hold = 0; prePos = 0;
         damp = {}; length = {}; apPos = {}; pos = 0; hp.reset(); lp.reset();
     }
 
@@ -42,10 +42,10 @@ public:
         }
         active = true;
 
-        const auto t = (size_t) juce::jlimit (0, 8, type.index());
-        const float scale = std::array<float, 9> { 0.6f, 0.4f, 1.15f, 0.75f, 0.6f, 1.45f, 1.9f, 1.6f, 0.8f }[t] * juce::jmap (size(), 0.6f, 1.6f) / 1.15f;
-        const float rt60 = 0.25f * std::pow (24.0f, decay()) * std::array<float, 9> { 1.0f, 0.8f, 1.4f, 1.0f, 1.0f, 1.7f, 2.4f, 3.0f, 1.2f }[t];
-        const float dampK = onePole (juce::jmin ((float) sr * 0.45f, std::array<float, 9> { 10000.0f, 5500.0f, 6500.0f, 3200.0f, 6000.0f, 5500.0f, 4500.0f, 9000.0f, 8000.0f }[t]
+        const auto t = (size_t) juce::jlimit (0, 14, type.index());
+        const float scale = std::array<float, 15> { 0.6f, 0.4f, 1.15f, 0.75f, 0.6f, 1.45f, 1.9f, 1.6f, 0.8f, 0.25f, 1.3f, 2.0f, 0.5f, 0.9f, 0.7f }[t] * juce::jmap (size(), 0.6f, 1.6f) / 1.15f;
+        const float rt60 = 0.25f * std::pow (24.0f, decay()) * std::array<float, 15> { 1.0f, 0.8f, 1.4f, 1.0f, 1.0f, 1.7f, 2.4f, 3.0f, 1.2f, 0.7f, 2.0f, 1.8f, 0.6f, 1.6f, 1.1f }[t];
+        const float dampK = onePole (juce::jmin ((float) sr * 0.45f, std::array<float, 15> { 10000.0f, 5500.0f, 6500.0f, 3200.0f, 6000.0f, 5500.0f, 4500.0f, 9000.0f, 8000.0f, 9000.0f, 2500.0f, 4000.0f, 7000.0f, 8000.0f, 12000.0f }[t]
                                                         * std::pow (4.0f, 0.5f - damping())), sr);
         const float apG = t == 3 ? 0.75f : 0.6f;
         const float age = vintage() * magnitude, steps = std::pow (2.0f, 15.0f - 7.0f * age);
@@ -119,7 +119,14 @@ public:
             std::array<float, 2> out { (y[0] - y[2] + y[4] - y[6]) * 0.8f, (y[1] - y[3] + y[5] - y[7]) * 0.8f };
             const float level = std::abs (buffer.getSample (0, s));
             envelope += (level > envelope ? 0.01f : 0.0002f) * (level - envelope);
-            const float ducked = 1.0f - duck() * juce::jlimit (0.0f, 1.0f, envelope * 5.0f);
+            float ducked = 1.0f - duck() * juce::jlimit (0.0f, 1.0f, envelope * 5.0f);
+            if (t == 13) // gated: the tail is cut shortly after the note
+            {
+                if (level > 0.02f) hold = (int) (sr * 0.18);
+                if (hold > 0) --hold;
+                gateGain += 0.004f * ((hold > 0 ? 1.0f : 0.0f) - gateGain);
+                ducked *= gateGain;
+            }
             for (size_t c = 0; c < 2; ++c) out[c] = tilt[c] (out[c]) * ducked;
             const float mid = 0.5f * (out[0] + out[1]), side = 0.5f * (out[0] - out[1]) * width();
             out = { mid + side, mid - side };
@@ -132,8 +139,8 @@ private:
     Param on, type, size, decay, mix, lowCut, highCut, pre, tone, damping, mod, vintage, width, duck;
     std::array<std::vector<float>, 2> predelay;
     std::array<Tilt, 2> tilt;
-    float envelope = 0, lfo = 0;
-    int prePos = 0;
+    float envelope = 0, lfo = 0, gateGain = 0;
+    int prePos = 0, hold = 0;
     std::array<std::vector<float>, 8> lines;
     std::array<std::vector<float>, 4> diffusers;
     std::array<int, 4> apPos {};

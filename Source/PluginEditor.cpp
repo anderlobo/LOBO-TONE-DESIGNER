@@ -44,7 +44,7 @@ LoboEditor::LoboEditor (LoboProcessor& p) : AudioProcessorEditor (p), processor 
     knob (params::masterMix, 1310, 70, 34);
     knob (params::magnitude, 1170, 850 + dy, 64)->setComponentID ("big");
 
-    add (new Lamp (s, params::bypass, 1339, 790 + dy, true, { 1312, 762 + dy, 186, 56 }));
+    add (new Lamp (s, params::bypass, 1339, 790 + dy, false, { 1312, 762 + dy, 186, 56 }));
     add (new Lamp (s, params::oversample, 1340, 851 + dy, false, { 1312, 823 + dy, 186, 56 }));
     add (new Lamp (s, params::hq, 1340, 912 + dy, false, { 1312, 884 + dy, 186, 56 }));
 
@@ -209,6 +209,11 @@ void LoboEditor::showPresetMenu()
     for (size_t i = 0; i < bank.size(); ++i)
         if (presets.isFavourite (bank[i].name))
             favourites.addItem ((int) i + 1, bank[i].name, true, bank[i].name == presets.currentName());
+    juce::PopupMenu ideas;
+    const auto vibes = PresetManager::vibes();
+    for (int i = 0; i < vibes.size(); ++i) ideas.addItem (2000 + i, vibes[i]);
+    menu.addSubMenu ("Generar idea", ideas);
+    menu.addSeparator();
     menu.addSubMenu ("Favourites", favourites, favourites.getNumItems() > 0);
 
     for (auto& category : categories)
@@ -228,7 +233,8 @@ void LoboEditor::showPresetMenu()
         [safe] (int r)
         {
             if (safe == nullptr || r == 0) return;
-            if (r == 1001)      safe->askPresetName();
+            if (r >= 2000)      safe->processor.presets.generate (r - 2000);
+            else if (r == 1001) safe->askPresetName();
             else if (r == 1002) safe->processor.presets.deleteCurrent();
             else                safe->processor.presets.load (r - 1);
         });

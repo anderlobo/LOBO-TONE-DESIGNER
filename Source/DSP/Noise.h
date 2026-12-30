@@ -37,6 +37,8 @@ public:
             if (gated) g *= juce::jlimit (0.0f, 1.0f, (envelope - 0.002f) * 120.0f); // noise only while you play
             std::array<float, 2> add {};
             hum += 60.0f / (float) sr; if (hum >= 1.0f) hum -= 1.0f;
+            slow += 0.125f / (float) sr; if (slow >= 1.0f) slow -= 1.0f;
+            whistle += (900.0f + 500.0f * std::sin (juce::MathConstants<float>::twoPi * slow * 2.0f)) / (float) sr; if (whistle >= 1.0f) whistle -= 1.0f;
 
             for (int c = 0; c < channels; ++c)
             {
@@ -58,7 +60,20 @@ public:
                 else if (kind == 2) x = pink * 0.6f + high * 0.25f;
                 else if (kind == 3) x = pink * 0.4f + high * 0.45f;
                 else if (kind == 4) x = high * 0.35f + pink * 0.5f + 0.25f * std::sin (juce::MathConstants<float>::twoPi * hum);
-                else                x = s.dark * 2.5f;
+                else if (kind == 5) x = s.dark * 2.5f;
+                else if (kind == 6) // rain
+                {
+                    s.pop *= 0.92f;
+                    if (rng.nextFloat() < 1500.0f / (float) sr) s.pop = (rng.nextFloat() - 0.5f) * 2.5f * rng.nextFloat();
+                    x = s.pop * 0.7f + high * 0.2f;
+                }
+                else if (kind == 7) x = (pink - s.dark) * 1.4f + 0.12f * std::sin (juce::MathConstants<float>::twoPi * whistle);
+                else if (kind == 8) { const float a = juce::MathConstants<float>::twoPi * hum; x = 0.5f * std::sin (a) + 0.3f * std::sin (2 * a) + 0.2f * std::sin (3 * a); }
+                else if (kind == 9) x = high * (std::sin (juce::MathConstants<float>::twoPi * slow * 13.0f) * std::sin (juce::MathConstants<float>::twoPi * slow * 29.0f) > 0.2f ? 1.0f : 0.1f);
+                else if (kind == 10) x = high * 0.2f + (std::fmod (slow * 192.0f, 1.0f) < 0.06f ? white * 0.9f : 0.0f);
+                else if (kind == 11) x = s.dark * 3.5f * (0.6f + 0.4f * std::sin (juce::MathConstants<float>::twoPi * (slow + 0.3f * (float) c)));
+                else if (kind == 12) { const float w = 0.5f + 0.5f * std::sin (juce::MathConstants<float>::twoPi * slow); x = (pink * 0.8f + s.dark) * (0.15f + w * w); }
+                else                x = high * 0.5f;
 
                 float out = s.tilt (x);
                 if (useLo) { s.low += loK * (out - s.low); out -= s.low; }
@@ -89,6 +104,6 @@ private:
     juce::Random rng;
     juce::LinearSmoothedValue<float> gain;
     double sr = 44100.0;
-    float envelope = 0.0f, hum = 0.0f;
+    float envelope = 0.0f, hum = 0.0f, slow = 0.0f, whistle = 0.0f;
 };
 }

@@ -29,9 +29,15 @@ public:
         if (sync.on())
             hz = (float) (bpm > 0.0 ? bpm : 120.0) / 60.0f / std::array<float, 6> { 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f }[(size_t) juce::jlimit (0, 5, div.index())];
         const int kind = mode.index(), channels = juce::jmin (2, buffer.getNumChannels()), size = (int) lines[0].size();
-        const int voices = kind == 1 ? 3 : (kind == 0 ? 2 : 1);
-        const float centre = delayMs() * 0.001f * (float) sr;
-        const float swing = juce::jmin (centre - 2.0f, depth() * (float) sr * (kind == 3 ? juce::jmin (0.004f, 0.02f / hz) : 0.004f));
+        const int voices = kind == 1 ? 3 : (kind == 0 || kind == 8 ? 2 : 1);
+        const bool flanger = kind == 4 || kind == 5, juno = kind == 6 || kind == 7;
+        if (kind == 5) hz *= 0.3f;
+        if (kind == 7) hz *= 1.7f;
+        if (kind == 8) hz *= 0.12f;
+        const float centre = (flanger ? 0.15f : (juno ? 0.3f : 1.0f)) * delayMs() * 0.001f * (float) sr;
+        const float range = flanger ? 0.0017f : (juno ? 0.0022f : (kind == 8 ? 0.0015f : 0.004f));
+        const float swing = juce::jmin (centre - 2.0f, depth() * (float) sr * (kind == 3 ? juce::jmin (0.004f, 0.02f / hz) : range));
+        const float regen = kind == 4 ? juce::jmax (0.6f, feedback()) : (kind == 5 ? juce::jmax (0.85f, feedback()) : feedback());
         const float k = onePole (juce::jmin (tone(), (float) sr * 0.45f), sr), twoPi = juce::MathConstants<float>::twoPi;
 
         for (int i = 0; i < n; ++i)
@@ -44,12 +50,13 @@ public:
             {
                 const auto j = (size_t) c;
                 x[j] = buffer.getSample (c, i);
-                lines[j][(size_t) pos] = x[j] + last[j] * feedback();
+                lines[j][(size_t) pos] = x[j] * (flanger ? 1.0f - 0.4f * regen : 1.0f) + last[j] * regen;
                 float sum = 0.0f;
                 for (int v = 0; v < voices; ++v)
                 {
-                    const float offset = (float) v / (float) voices + (c == 1 ? (kind == 2 ? 0.5f : 0.25f) : 0.0f);
+                    const float offset = (float) v / (float) voices + (c == 1 ? (kind == 2 || juno || kind == 8 ? 0.5f : 0.25f) : 0.0f);
                     float lfo = std::sin (twoPi * (phase + offset));
+                    if (juno) lfo = 4.0f * std::abs (std::fmod (phase + offset, 1.0f) - 0.5f) - 1.0f; // triangle
                     if (kind == 1) lfo = 0.7f * lfo + 0.3f * std::sin (twoPi * (slow + offset));
                     float r = (float) pos - juce::jlimit (1.0f, (float) (size - 2), centre * (1.0f + 0.15f * (float) v) + swing * lfo);
                     if (r < 0.0f) r += (float) size;

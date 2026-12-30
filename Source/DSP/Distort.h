@@ -19,7 +19,15 @@ public:
             case 0:  return std::tanh (x + 0.25f) - 0.244919f;                        // Tube
             case 1:  return x / std::pow (1.0f + std::pow (std::abs (x), 2.5f), 0.4f); // Tape
             case 2:  return x >= 0.0f ? std::tanh (x) : std::tanh (0.7f * x) / 0.7f;   // Preamp
-            default: return std::tanh (4.0f * (x + 0.12f)) - 0.446244f;                // Fuzz
+            case 3:  return std::tanh (4.0f * (x + 0.12f)) - 0.446244f;                // Fuzz
+            case 4:  return 0.7f * std::atan (1.4f * x);                               // Transformer
+            case 5:  return x / (1.0f + std::abs (x));                                 // Console
+            case 6:  return x >= 0.0f ? 1.0f - std::exp (-x) : -0.55f * (1.0f - std::exp (1.8f * x)); // Diode
+            case 7:  return std::tanh (x + 0.55f) - 0.500520f;                         // Germanium
+            case 8:  return juce::jlimit (-0.7f, 0.7f, x);                             // Hard clip
+            case 9:  return std::tanh (std::abs (x));                                  // Rectify (octave up)
+            case 10: return std::tanh (3.0f * (0.75f * std::abs (x) + 0.25f * x));     // Octave fuzz
+            default: return x / std::sqrt (1.0f + x * x);                              // Soft warm
         }
     }
 
@@ -75,7 +83,9 @@ public:
         const float g = gainSmooth.skip (n) * (1.0f + dynamics() * juce::jmin (follower * 8.0f, 3.0f) * magnitude);
         const float offset = bias() * 0.6f * magnitude; // even harmonics
         const float ref = 0.2f;
-        const float makeup = ref * 2.0f / (shape (ref * g + offset, kind) - shape (-ref * g + offset, kind));
+        const float up = shape (ref * g + offset, kind), down = shape (-ref * g + offset, kind), rest0 = shape (offset, kind);
+        const float makeup = kind == 9 || kind == 10 ? ref / juce::jmax (0.05f, std::abs (up - rest0))
+                                                     : ref * 2.0f / juce::jmax (0.05f, up - down);
 
         juce::dsp::AudioBlock<float> block (wet.getArrayOfWritePointers(), (size_t) channels, (size_t) n);
         auto apply = [g, makeup, kind, offset] (juce::dsp::AudioBlock<float> b)

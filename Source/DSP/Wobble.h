@@ -36,11 +36,15 @@ public:
             hz = best;
         }
 
-        const int kind = type.index();
+        const int kind = juce::jlimit (0, 7, type.index());
+        const std::array<float, 8> wowScale { 1.0f, 1.0f, 0.0f, 1.5f, 1.2f, 0.7f, 1.6f, 2.0f }, flutterScale { 1.0f, 0.0f, 1.0f, 0.3f, 2.5f, 0.0f, 0.0f, 0.0f };
+        const std::array<float, 8> speed { 1.0f, 1.0f, 1.0f, 0.9f, 1.0f, 8.0f, 0.5f, 0.3f };
+        hz *= speed[(size_t) kind];
+        const float chaos = kind == 4 ? 0.8f : (kind == 6 ? 1.0f : drifting());
         const float d = on.on() ? amount() * depth() * magnitude : 0.0f;
         // Constant peak pitch deviation (about 2.5 %) whatever the rate.
-        wowAmt.setTargetValue (kind == 2 ? 0.0f : d * (float) sr * juce::jmin (0.009f, 0.025f / (juce::MathConstants<float>::twoPi * hz)));
-        flutterAmt.setTargetValue (kind == 1 ? 0.0f : d * (float) sr * 0.00022f);
+        wowAmt.setTargetValue (wowScale[(size_t) kind] * d * (float) sr * juce::jmin (0.009f, 0.025f / (juce::MathConstants<float>::twoPi * hz)));
+        flutterAmt.setTargetValue (flutterScale[(size_t) kind] * d * (float) sr * 0.00022f);
 
         const int channels = juce::jmin (2, buffer.getNumChannels()), size = (int) buffers[0].size();
         const float k = onePole (3.0f, sr), jk = onePole (25.0f, sr), twoPi = juce::MathConstants<float>::twoPi;
@@ -62,7 +66,7 @@ public:
             for (int c = 0; c < channels; ++c)
             {
                 const float offset = (c == 1 && stereo.on()) ? 0.25f : 0.0f;
-                const float mod = wa * ((1.0f - 0.6f * drifting()) * std::sin (twoPi * (wow + offset)) + 0.6f * drifting() * drift)
+                const float mod = wa * ((1.0f - 0.6f * chaos) * std::sin (twoPi * (wow + offset)) + 0.6f * chaos * drift)
                                 + fa * (0.7f * std::sin (twoPi * (flutter + offset)) + 0.5f * jitter);
                 auto& line = buffers[(size_t) c];
                 line[(size_t) pos] = buffer.getSample (c, i);

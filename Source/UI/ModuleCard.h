@@ -30,12 +30,12 @@ public:
             case Chain::wobble:
                 base (BinaryData::card_wobble_png, BinaryData::card_wobble_pngSize, wobbleOn, wobbleType, 172, 228);
                 knob (wobbleAmount, 126); knob (wobbleDepth, 304);
-                add (new Lamp (s, wobbleSync, 423, 124, true, { 398, 100, 50, 80 }), wobbleSync);
+                add (new Lamp (s, wobbleSync, 423, 124, false, { 398, 100, 50, 80 }), wobbleSync);
                 break;
             case Chain::distort:
                 base (BinaryData::card_distort_png, BinaryData::card_distort_pngSize, distortOn, distortType, 168, 228);
                 knob (distortDrive, 112); knob (distortTone, 278);
-                fader (distortType, 393, 103, 194, true);
+                fader (distortMix, 418, 193, 105, false);
                 break;
             case Chain::digital:
                 base (BinaryData::card_digital_png, BinaryData::card_digital_pngSize, digitalOn, digitalType, 154, 228);
@@ -49,7 +49,7 @@ public:
             case Chain::magnetic:
                 base (BinaryData::card_magnetic_png, BinaryData::card_magnetic_pngSize, magneticOn, magneticType, 171, 224);
                 knob (magneticSaturation, 113); knob (magneticWarmth, 280);
-                fader (magneticType, 387, 107, 193, true);
+                fader (magneticMix, 421, 193, 105, false);
                 break;
             case Chain::chorus:
                 base (BinaryData::card_chorus_png, BinaryData::card_chorus_pngSize, choOn, choMode, 128, 224);
@@ -104,7 +104,7 @@ private:
     {
         art = juce::ImageCache::getFromMemory (data, size);
         plate = { plateX - 76, 10, 152, 42 };
-        add (new Lamp (s, power, 38, 30, true), power);
+        add (new Lamp (s, power, 38, 30, false), power);
         add (new Selector (s, type, selectorX, 73, 186), type);
     }
     Knob* knob (const char* id, int x)
@@ -123,7 +123,7 @@ private:
     {
         auto* division = knob (divId, x);
         auto* free = knob (freeId, x);
-        add (new Lamp (s, syncId, 421, 124, true, { 398, 100, 50, 80 }), syncId);
+        add (new Lamp (s, syncId, 421, 124, false, { 398, 100, 50, 80 }), syncId);
         attachment = std::make_unique<juce::ParameterAttachment> (*s.getParameter (syncId), [division, free] (float v)
         {
             division->setVisible (v > 0.5f);

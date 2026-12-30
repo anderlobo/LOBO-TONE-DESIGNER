@@ -85,13 +85,13 @@ public:
             if (delay[(size_t) c] <= 0.0f) delay[(size_t) c] = target[(size_t) c];
         }
 
-        const int kind = type.index(); // Digital, Analog, Tape, Slap, Saturado, Lo-Fi, Dub
+        const int kind = juce::jlimit (0, 11, type.index()); // order of the Echo Type parameter
         if (kind == 3)
             for (int c = 0; c < 2; ++c) target[(size_t) c] = slapSeconds (time(), offset(), c) / speed * (float) sr;
-        const float colourLpK = onePole (juce::jmin ((float) sr * 0.45f, std::array<float, 7> { 20000, 2800, 4500, 6000, 6000, 3000, 1800 }[(size_t) kind]), sr);
-        const float colourHpK = onePole (std::array<float, 7> { 1, 60, 150, 100, 80, 350, 250 }[(size_t) kind], sr);
-        const float colourDrive = std::array<float, 7> { 0, 1.4f, 1.8f, 1.1f, 5.0f, 1.5f, 2.2f }[(size_t) kind];
-        const float modDepth = std::array<float, 7> { 0, 0.0006f, 0.0012f, 0, 0, 0.0004f, 0.0005f }[(size_t) kind] * (float) sr;
+        const float colourLpK = onePole (juce::jmin ((float) sr * 0.45f, std::array<float, 12> { 20000, 2800, 4500, 6000, 6000, 3000, 1800, 3000, 2200, 5000, 3000, 3800 }[(size_t) kind]), sr);
+        const float colourHpK = onePole (std::array<float, 12> { 1, 60, 150, 100, 80, 350, 250, 200, 200, 120, 600, 120 }[(size_t) kind], sr);
+        const float colourDrive = std::array<float, 12> { 0, 1.4f, 1.8f, 1.1f, 5.0f, 1.5f, 2.2f, 1.5f, 2.5f, 1.6f, 3.0f, 1.7f }[(size_t) kind];
+        const float modDepth = std::array<float, 12> { 0, 0.0006f, 0.0012f, 0, 0, 0.0004f, 0.0005f, 0.0028f, 0.0003f, 0.0008f, 0, 0.002f }[(size_t) kind] * (float) sr;
         const float glide = 1.0f - std::exp (-1.0f / ((0.005f + smooth() * 0.6f) * (float) sr));
         const float scrubK = 1.0f - std::exp (-1.0f / (0.04f * (float) sr));
         const float nyq = (float) sr * 0.45f;
@@ -164,6 +164,7 @@ public:
                     }
                     y += (sum - y) * grainMix;
                 }
+                if (kind == 9) y = (y + read (c, d * 0.6667f) * 0.6f + read (c, d * 0.3333f) * 0.45f) * 0.6f; // three tape heads
                 echo[k] = y;
             }
 
@@ -183,7 +184,7 @@ public:
                         colourLp[k] += colourLpK * (w - colourLp[k]);
                         colourHp[k] += colourHpK * (colourLp[k] - colourHp[k]);
                         w = std::tanh ((colourLp[k] - colourHp[k]) * colourDrive) / colourDrive;
-                        if (kind == 5) { if (holdCount == 0) held[k] = std::round (w * 96.0f) / 96.0f; w = held[k]; }
+                        if (kind == 5 || kind == 8) { if (holdCount == 0) held[k] = std::round (w * 96.0f) / 96.0f; w = held[k]; }
                     }
                     if (std::abs (w) > 0.8f) w = std::copysign (0.8f + 0.4f * std::tanh ((std::abs (w) - 0.8f) * 2.5f), w);
                 }

@@ -56,34 +56,34 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     db (toneHighMid, "High Mid", 12.0f); db (toneTreble, "Treble", 12.0f);
 
     onOff (noiseOn, "Noise On", true);
-    choice (noiseType, "Noise Type", { "Vinyl", "Vinyl Dirty", "Tape", "Cassette", "VHS", "Ambient" });
+    choice (noiseType, "Noise Type", { "Vinyl", "Vinyl Dirty", "Tape", "Cassette", "VHS", "Ambient", "Rain", "Radio", "Hum 60 Hz", "Static", "Projector", "Wind", "Ocean", "Digital Hiss" });
     pct (noiseAmount, "Noise Amount", 0.35f); pct (noiseTone, "Noise Tone", 0.5f); pct (noiseMix, "Noise Mix", 0.5f);
     pct (noiseDucking, "Noise Ducking", 0.3f);
 
     onOff (wobbleOn, "Wobble On", true);
-    choice (wobbleType, "Wobble Type", { "Wow & Flutter", "Wow", "Flutter" });
+    choice (wobbleType, "Wobble Type", { "Wow & Flutter", "Wow", "Flutter", "Warped Record", "Broken Tape", "Vibrato", "Drunk", "Seasick" });
     pct (wobbleAmount, "Wobble Amount", 0.35f); pct (wobbleDepth, "Wobble Depth", 0.5f);
     unit (wobbleRate, "Wobble Rate", { 0.1f, 4.0f, 0.01f, 0.5f }, 0.6f, " Hz", 2);
     onOff (wobbleSync, "Wobble Sync", false); onOff (wobbleStereo, "Wobble Stereo", false);
 
     onOff (distortOn, "Distort On", true);
-    choice (distortType, "Distort Type", { "Tube", "Tape", "Pre", "Fuzz" });
+    choice (distortType, "Distort Type", { "Tube", "Tape", "Pre", "Fuzz", "Transformer", "Console", "Diode", "Germanium", "Hard Clip", "Rectify", "Octave Fuzz", "Soft Warm" });
     pct (distortDrive, "Drive", 0.25f); pct (distortTone, "Distort Tone", 0.5f); pct (distortMix, "Distort Mix", 1.0f);
     hz (distortLo, "Distort Focus Lo", 20.0f); hz (distortHi, "Distort Focus Hi", 20000.0f);
 
     onOff (digitalOn, "Digital On", true);
-    choice (digitalType, "Digital Type", { "Bit Crush", "Sample Hold", "Lo-Fi" });
+    choice (digitalType, "Digital Type", { "Bit Crush", "Sample Hold", "Lo-Fi", "SP-12", "MPC60", "Game Boy", "Telephone", "Ring Mod", "Alias" });
     choice (digitalBits, "Bits", { "12", "8", "6", "4" });
     pct (digitalCrush, "Crush", 0.15f); pct (digitalRate, "Rate", 0.15f);
     pct (digitalSmooth, "Smooth", 0.2f); pct (digitalMix, "Digital Mix", 0.35f);
 
     onOff (spaceOn, "Space On", true);
-    choice (spaceType, "Space Type", { "Plate", "Room", "Hall", "Spring", "Chamber", "Auditorium", "Cathedral", "Ambient", "Vintage 80s" });
+    choice (spaceType, "Space Type", { "Plate", "Room", "Hall", "Spring", "Chamber", "Auditorium", "Cathedral", "Ambient", "Vintage 80s", "Bathroom", "Tunnel", "Arena", "Studio", "Gated", "Vocal Plate" });
     pct (spaceSize, "Size", 0.4f); pct (spaceDecay, "Decay", 0.4f); pct (spaceMix, "Space Mix", 0.2f);
     hz (spaceLo, "Space Low Cut", 120.0f); hz (spaceHi, "Space High Cut", 12000.0f);
 
     onOff (magneticOn, "Magnetic On", true);
-    choice (magneticType, "Magnetic Type", { "Tape", "Cassette", "Reel", "VHS" });
+    choice (magneticType, "Magnetic Type", { "Tape", "Cassette", "Reel", "VHS", "Wire", "Dictaphone", "4-Track", "Broken Deck", "Cinema", "AM Radio" });
     pct (magneticSaturation, "Saturation", 0.35f); pct (magneticWarmth, "Warmth", 0.4f); pct (magneticMix, "Magnetic Mix", 1.0f);
     pct (magneticDropouts, "Dropouts", 0.0f); onOff (magneticStereo, "Magnetic Stereo", false);
 
@@ -113,28 +113,28 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     unit (spacePre, "Pre Delay", { 0.0f, 250.0f, 1.0f, 0.5f }, 0.0f, " ms", 0);
     pct (spaceTone, "Reverb Tone", 0.5f); pct (spaceDamp, "Damping", 0.5f); pct (spaceMod, "Modulation", 0.15f);
     pct (spaceVintage, "Vintage", 0.2f); pct (spaceWidth, "Reverb Width", 1.0f, 2.0f); pct (spaceDuck, "Reverb Duck", 0.0f);
-    choice (echoType, "Echo Type", { "Digital", "Analog", "Tape", "Slap", "Saturado", "Lo-Fi", "Dub" });
+    choice (echoType, "Echo Type", { "Digital", "Analog", "Tape", "Slap", "Saturado", "Lo-Fi", "Dub", "Oil Can", "Bucket", "Space Echo", "Radio", "Cassette" });
 
     const StringArray divs { "1/16", "1/8", "1/4", "1/2", "1/1", "2/1" };
-    onOff (revOn, "Reverse On", false); choice (revMode, "Reverse Mode", { "Reverse", "Swell", "Octave Up", "Half Speed", "Stutter", "Texture" });
+    onOff (revOn, "Reverse On", false); choice (revMode, "Reverse Mode", { "Reverse", "Swell", "Octave Up", "Half Speed", "Stutter", "Texture", "Backspin", "Tape Stop", "Double Time", "Glitch" });
     onOff (revSync, "Reverse Sync", true); choice (revDiv, "Reverse Division", divs, 2);
     unit (revTime, "Reverse Length", { 50.0f, 3000.0f, 1.0f, 0.5f }, 500.0f, " ms", 0);
     pct (revMix, "Reverse Mix", 0.6f); pct (revFeedback, "Reverse Feedback", 0.0f, 0.9f); pct (revFade, "Softness", 0.25f);
     hz (revTone, "Reverse Tone", 12000.0f); pct (revChance, "Chance", 1.0f); pct (revWidth, "Reverse Width", 0.0f);
 
-    onOff (choOn, "Chorus On", false); choice (choMode, "Chorus Mode", { "Classic", "Ensemble", "Dimension", "Vibrato" });
+    onOff (choOn, "Chorus On", false); choice (choMode, "Chorus Mode", { "Classic", "Ensemble", "Dimension", "Vibrato", "Flanger", "Jet", "Juno I", "Juno II", "Detune" });
     onOff (choSync, "Chorus Sync", false); choice (choDiv, "Chorus Division", divs, 4);
     unit (choRate, "Chorus Rate", { 0.05f, 8.0f, 0.01f, 0.4f }, 0.8f, " Hz", 2);
     pct (choDepth, "Chorus Depth", 0.5f); unit (choDelay, "Chorus Delay", { 2.0f, 30.0f, 0.1f }, 12.0f, " ms", 1);
     pct (choFeedback, "Chorus Feedback", 0.0f, 0.9f); pct (choWidth, "Chorus Width", 1.0f, 2.0f);
     hz (choTone, "Chorus Tone", 12000.0f); pct (choMix, "Chorus Mix", 0.5f);
 
-    onOff (treOn, "Tremolo On", false); choice (treMode, "Tremolo Mode", { "Smooth", "Vibey", "Gated", "Auto Pan", "Harmonic" });
+    onOff (treOn, "Tremolo On", false); choice (treMode, "Tremolo Mode", { "Smooth", "Vibey", "Gated", "Auto Pan", "Harmonic", "Choppy", "Optical", "Ping Gate", "Random" });
     onOff (treSync, "Tremolo Sync", true); choice (treDiv, "Tremolo Division", { "1/2", "1/4", "1/8", "1/8T", "1/16", "1/32" }, 2);
     unit (treRate, "Tremolo Rate", { 0.1f, 20.0f, 0.01f, 0.4f }, 5.0f, " Hz", 2);
     pct (treDepth, "Tremolo Depth", 0.7f); choice (treShape, "Shape", { "Sine", "Triangle", "Square", "Saw" });
     pct (treSmooth, "Tremolo Smooth", 0.2f); unit (trePhase, "Stereo Phase", { 0.0f, 180.0f, 1.0f }, 0.0f, " deg", 0);
-    choice (trePattern, "Gate Pattern", { "Pulse", "Offbeat", "Trance", "Gallop", "Tresillo", "Dembow" });
+    choice (trePattern, "Gate Pattern", { "Pulse", "Offbeat", "Trance", "Gallop", "Tresillo", "Dembow", "Four Floor", "Half Time", "Sidechain", "Swing", "Morse", "Build Up", "Clave", "Stutter" });
     pct (treMix, "Tremolo Mix", 1.0f);
     return l;
 }

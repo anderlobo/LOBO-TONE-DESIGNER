@@ -35,7 +35,7 @@ public:
                                         : time() * 0.001f;
         const int size = (int) lines[0].size();
         const int wanted = juce::jlimit (256, size / 4, (int) (seconds * sr));
-        const int kind = mode.index(), channels = juce::jmin (2, buffer.getNumChannels());
+        const int chosen = mode.index(), channels = juce::jmin (2, buffer.getNumChannels());
         const float k = onePole (juce::jmin (tone(), (float) sr * 0.45f), sr);
 
         for (int i = 0; i < n; ++i)
@@ -45,7 +45,9 @@ public:
                 segment = wanted; step = 0;
                 play = rng.nextFloat() <= chance();
                 scatter = rng.nextFloat();
+                pick = rng.nextInt (6);
             }
+            const int kind = chosen == 9 ? pick : chosen; // Glitch changes mode on every segment
             const float m = amount.getNextValue();
             const float edge = juce::jmax (32.0f, fade() * 0.5f * (float) segment);
             float window = juce::jlimit (0.0f, 1.0f, juce::jmin ((float) step, (float) (segment - step)) / edge);
@@ -67,10 +69,13 @@ public:
 
                 float y;
                 if (kind == 2)      y = read (spread + 1.0f + 3.0f * (float) (step % juce::jmax (1, segment / 2)));
-                else if (kind == 3) y = read (spread + 1.0f + 1.5f * (float) step);
-                else if (kind == 4) y = read (spread + (float) juce::jmax (1, segment / 4) * (float) (1 + step / juce::jmax (1, segment / 4)));
+                else if (kind == 3) y = read (spread + (float) segment + 0.5f * (float) step); // previous segment, forwards
+                else if (kind == 4) y = read (spread + (float) segment + (float) (juce::jmax (1, segment / 4) * (step / juce::jmax (1, segment / 4))));
                 else if (kind == 5) y = read (spread + 1.0f + 2.0f * (float) step) * 0.7f
                                       + read (spread + 1.0f + 2.0f * (float) ((step + segment / 3) % segment) + scatter * (float) segment * 0.5f) * 0.6f;
+                else if (kind == 6) { const float u = (float) step / (float) segment; y = read (spread + 1.0f + (float) segment * (u + 2.5f * u * u)); } // backspin
+                else if (kind == 7) { const float u = (float) step / (float) segment; y = read (spread + 1.0f + 0.5f * u * u * (float) segment); }       // tape stop
+                else if (kind == 8) y = read (spread + (float) segment - (float) (step % juce::jmax (1, segment / 2)) * 1.0f + 1.0f);                  // double time
                 else                y = read (spread + 1.0f + 2.0f * (float) step);
 
                 float w = play ? y * window : 0.0f;
@@ -93,7 +98,7 @@ private:
     std::array<float, 2> low {};
     double sr = 44100.0;
     float scatter = 0.0f;
-    int pos = 0, step = 0, segment = 0;
+    int pos = 0, step = 0, segment = 0, pick = 0;
     bool dirty = false, play = true;
 };
 }

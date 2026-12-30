@@ -17,10 +17,11 @@ public:
         add (new Plate (s, params::echoSync, "SYNC", { 412, 34, 120, 44 }), "Sincroniza el tiempo con el tempo del DAW.");
         add (new Plate (s, params::echoFreeze, "FREEZE", { 544, 34, 130, 44 }), "Congela las repeticiones en un bucle infinito.");
         add (new Plate (s, params::echoReverse, "REVERSE", { 686, 34, 140, 44 }), "Reproduce los ecos al revés.");
-        const char* types[] = { "DIGITAL", "ANALOG", "TAPE", "SLAP", "SATUR", "LO-FI", "DUB" };
+        const char* types[] = { "DIGITAL", "ANALOG", "TAPE", "SLAP", "SATUR", "LO-FI", "DUB", "OIL CAN", "BUCKET", "SPACE", "RADIO", "CASSETTE" };
         const char* about[] = { "Eco limpio y fiel.", "Cálido y oscuro, como un pedal analógico.", "Cinta: saturación y leve desafinación.",
-            "Rebote corto de rockabilly (60 a 180 ms).", "Repeticiones muy saturadas.", "Baja resolución y banda estrecha.", "Oscuro y con mucha cola." };
-        for (int i = 0; i < 7; ++i) add (new Tab (s, params::echoType, types[i], i, { 842 + i * 73, 34, 71, 44 }), about[i]);
+            "Rebote corto de rockabilly (60 a 180 ms).", "Repeticiones muy saturadas.", "Baja resolución y banda estrecha.", "Oscuro y con mucha cola.",
+            "Lata de aceite: oscuro y tembloroso.", "Pedal de chips antiguos.", "Tres cabezales de cinta.", "Voz de radio antigua.", "Casete gastado." };
+        for (int i = 0; i < 12; ++i) add (new Tab (s, params::echoType, types[i], i, { 842 + (i % 6) * 85, 22 + (i / 6) * 34, 82, 31 }), about[i]);
         add (new Hotspot ({ 1370, 30, 54, 50 }, [this] { setVisible (false); }, "close"), "Cierra el panel Echo.");
 
         knob (params::echoMix, "ECHO", 140, 250, 64, "Cantidad de eco que se suma a tu sonido.", popupParent);
@@ -153,14 +154,14 @@ private:
             : Bound (state, id), text (textIn), index (indexIn) { setBounds (r); }
         void paint (juce::Graphics& g) override
         {
-            const bool selected = juce::roundToInt (value * 6.0f) == index;
+            const bool selected = juce::roundToInt (value * 11.0f) == index;
             g.setColour (selected ? amber : juce::Colour (0xff15100b));
             g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 5.0f);
             g.setColour (selected ? juce::Colour (0xff1c130a) : cream);
             g.setFont (font (17.0f));
             g.drawText (text, getLocalBounds(), juce::Justification::centred);
         }
-        void mouseUp (const juce::MouseEvent&) override { set ((float) index / 6.0f); }
+        void mouseUp (const juce::MouseEvent&) override { set ((float) index / 11.0f); }
         juce::String text;
         int index;
     };
